@@ -36,7 +36,9 @@ export async function askModel(task: string, data: unknown, batch = false) {
         ":generateContent",
       {
         method: "POST",
-        signal: AbortSignal.timeout(batch ? 10000 : 4500),
+        signal: AbortSignal.timeout(
+          batch || task.startsWith("Moderate") ? 10000 : 4500,
+        ),
         headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
         body: JSON.stringify({
           systemInstruction: {
@@ -70,7 +72,13 @@ export async function askModel(task: string, data: unknown, batch = false) {
           },
         }),
       },
-    );
+    ).catch((error: unknown) => {
+      console.warn(
+        "Provider transport error",
+        error instanceof Error ? error.name : "unknown",
+      );
+      throw error;
+    });
     if (r.status === 429) {
       const body = await r.json().catch(() => null);
       const delay = body?.error?.details?.find(
