@@ -1,11 +1,16 @@
 import { createRoot } from "react-dom/client";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   QueryClient,
   QueryClientProvider,
   useQuery,
 } from "@tanstack/react-query";
-import { buckets, current, scoreLine, type Score } from "../../packages/shared";
+import {
+  buckets,
+  predictionTargets,
+  scoreLine,
+  type Score,
+} from "../../packages/shared";
 import { api, base, live, session, useStream } from "./live";
 import "./style.css";
 function Account() {
@@ -138,48 +143,84 @@ function Panel({ ask = false }) {
     </section>
   );
 }
-function Predict({ score }: { score: Score }) {
-  const { cycle, innings, legal } = current(score),
-    over = Math.floor(legal / 6) + 2;
+function Pick({
+  cycle,
+  innings,
+  over,
+}: {
+  cycle: number;
+  innings: number;
+  over: number;
+}) {
+  const { token } = session();
   const [result, set] = useState("");
+  const [busy, wait] = useState(!!token);
+  useEffect(() => {
+    let mounted = true;
+    set("");
+    if (!token) {
+      wait(false);
+      return;
+    }
+    wait(true);
+    api(base + "predictions")
+      .then(({ picks }) => {
+        const mine = picks.find(
+          (p: { cycle: number; innings: number; over: number }) =>
+            p.cycle === cycle && p.innings === innings && p.over === over,
+        );
+        if (mounted && mine) set("Locked in · " + mine.bucket);
+      })
+      .catch(() => {
+        if (mounted) set("Could not load your prediction");
+      })
+      .finally(() => {
+        if (mounted) wait(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [cycle, innings, over, token]);
   async function submit(bucket: string) {
+    wait(true);
     try {
       await api(base + "predictions", { cycle, innings, over, bucket });
       set("Locked in · " + bucket);
     } catch (e) {
       set(String(e));
+    } finally {
+      wait(false);
     }
   }
   return (
+    <fieldset className="mt-3" disabled={busy || result.startsWith("Locked")}>
+      <legend>
+        Match {cycle} · Innings {innings} · Over {over}
+      </legend>
+      <div className="flex gap-2 my-2">
+        {buckets.map((b) => (
+          <button className="flex-1" key={b} onClick={() => submit(b)}>
+            {b}
+          </button>
+        ))}
+      </div>
+      <p role="status">{busy ? "Checking…" : result}</p>
+    </fieldset>
+  );
+}
+function Predict({ score }: { score: Score }) {
+  return (
     <section id="predict">
       <h2>Predict the over</h2>
-      {over > 20 ? (
-        "Predictions closed"
-      ) : (
-        <>
-          <p>Over {over} · Locks on the first delivery</p>
-          <div className="flex gap-2 my-3">
-            {buckets.map((b) => (
-              <button
-                disabled={result.startsWith("Locked")}
-                className="flex-1"
-                key={b}
-                onClick={() => submit(b)}
-              >
-                {b}
-              </button>
-            ))}
-          </div>
-          <small>Exact +10 · Adjacent +3</small>
-        </>
-      )}
-      <p role="status">{result}</p>
+      <small>Locks on the first delivery · Exact +10 · Adjacent +3</small>
+      {predictionTargets(score).map((t) => (
+        <Pick key={[t.cycle, t.innings, t.over].join()} {...t} />
+      ))}
     </section>
   );
 }
 function App() {
-  const { balls, status } = live(),
-    { name } = session();
+  const { balls, status } = live();
   const match = useQuery<{ score: Score }[]>({
     queryKey: ["match"],
     queryFn: () => api("/matches"),
@@ -332,10 +373,7 @@ function App() {
               </div>
             </section>
             <div className="grid gap-4">
-              <Predict
-                key={[name, s.cycle, s.innings, Math.floor(s.legal / 6)].join()}
-                score={s}
-              />
+              <Predict score={s} />
               <section id="leaders">
                 <h2>Leaderboard</h2>
                 {board.isError

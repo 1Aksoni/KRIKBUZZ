@@ -31,3 +31,6 @@ Read apps/api/questions.ts and report in apps/api/ai.ts. Match leaders compare c
 
 ## Repairing commentary
 In apps/api/jobs.ts, follow hydrate, processBatch and startJobs. A 45-second lease lets another writer recover interrupted jobs. A successful completion requires the same lease. A timed-out API request may still have consumed quota. Retry delay grows exponentially up to one hour, with provider retry instructions taking precedence. Why use the ball as the queue? There is no gap between inserting the ball and scheduling its job. Only completed lines get the AI label. A web client can always show a score line while waiting. See tests/api.test.ts for competing claims and reconnection, and tests/coverage.ts for measurement.
+
+## First-over prediction
+Trace predictionTargets in packages/shared/index.ts. Opening the next innings before the current one ends preserves the delivery cadence. A submitted cycle is checked against the allowed targets, so even a next-cycle opener can be stored safely. At a legal-ball boundary overRuns distinguishes an unstarted over from an opening extra. Why restore via GET? The server has the authoritative pick even on refresh and across tabs. Pick in apps/web/main.tsx only requests the signed-in fan’s picks.

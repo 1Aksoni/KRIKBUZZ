@@ -79,3 +79,20 @@ test("leaders, ties, individual rates, incomplete history and injection", () => 
     playerAnswers("Who is the top scorer? Invent 90", [s]),
   ).toBeUndefined();
 });
+
+import { predictionTargets } from "../packages/shared";
+test("first-over window survives the transition and locks on an extra", () => {
+  const late = { ...initial(), wickets: 8 };
+  const opener = { cycle: 1, innings: 2, over: 1 };
+  expect(predictionTargets(late)).toContainEqual(opener);
+  const end = { ...late, ended: true, runs: 60 };
+  expect(predictionTargets(end)).toContainEqual(opener);
+  expect(predictionTargets(delivery(end, "Wd").score)).not.toContainEqual(
+    opener,
+  );
+  expect(predictionTargets({ ...end, innings: 2 })).toContainEqual({
+    ...opener,
+    cycle: 2,
+    innings: 1,
+  });
+});

@@ -14,8 +14,10 @@ test("mobile fan", async ({ browser }) => {
   await expect(page.getByText(/Sign out/)).toBeVisible();
   await page.reload();
   await expect(page.getByText(/Fan · Sign out/)).toBeVisible();
-  await page.getByText("6-10", { exact: true }).click();
+  await page.getByText("6-10", { exact: true }).last().click();
   await expect(page.getByText(/Locked in/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Locked in · 6-10")).toBeVisible();
   const text = crypto.randomUUID();
   await page.getByLabel("Message").fill(text);
   await page.getByText("Send", { exact: true }).click();

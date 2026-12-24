@@ -13,7 +13,7 @@ import {
   tick,
 } from "./store";
 import { askModel, report } from "./ai";
-import { buckets, current } from "../../packages/shared";
+import { buckets, predictionTargets } from "../../packages/shared";
 const base = "/api/matches/demo";
 export async function advance() {
   const choices = [
@@ -76,6 +76,17 @@ app.post(base + "/simulate", auth, async (_, res) => {
   if (!res.locals.user.admin) return res.sendStatus(403);
   res.json({ ball: (await advance()) ?? null });
 });
+app.get(base + "/predictions", auth, async (_, res) => {
+  const cycle = (await state()).score.cycle;
+  res
+    .set("Cache-Control", "no-store")
+    .json({
+      picks: await Picks.find(
+        { user: res.locals.user.id, cycle: { $gte: cycle } },
+        "cycle innings over bucket -_id",
+      ).lean(),
+    });
+});
 app.post(base + "/predictions", auth, async (req, res) => {
   const data = z
     .object({
@@ -92,15 +103,14 @@ app.post(base + "/predictions", auth, async (req, res) => {
       { $inc: { revision: 1 } },
       { session, returnDocument: "after" },
     ).orFail();
-    const score = current(doc.score);
-    if (
-      (data.cycle !== undefined && data.cycle !== score.cycle) ||
-      score.innings !== data.innings ||
-      data.over !== Math.floor(score.legal / 6) + 2 ||
-      data.over > 20
-    )
-      return false;
-    await new Picks({ ...data, cycle: score.cycle, user, name }).save({
+    const target = predictionTargets(doc.score).find(
+      (t) =>
+        t.innings === data.innings &&
+        t.over === data.over &&
+        (data.cycle === undefined || t.cycle === data.cycle),
+    );
+    if (!target) return false;
+    await new Picks({ ...target, bucket: data.bucket, user, name }).save({
       session,
     });
     return true;

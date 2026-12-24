@@ -174,3 +174,5 @@ Only demo is defined. Signup and login, health, match reads, chat history, leade
 - GET leaderboard returns up to 20 {_id,name,points} entries. POST simulate returns {ball} with null until the next tick is due.
 - GET chat returns the latest 50 messages oldest first. POST returns the stored {_id,name,text} record. POST summary accepts {} and returns {answer} for the current innings.
 - Additional socket events are {type:"commentary",seq,commentary}, {type:"chat",message} and {type:"leaderboard",rows}. Only balls replay. Re-read chat and leaderboard on reconnect. Replayed balls include any saved commentary.
+
+GET /api/matches/demo/predictions uses Bearer auth and returns {picks:[{cycle,innings,over,bucket}]} for that user from the current cycle onward. POST still accepts the original body. Send optional cycle to reject stale submissions. The upcoming first over opens during the prior innings at 18 overs, eight wickets, or 18 runs left to chase. A fresh database allows 2.5 seconds before the first delivery. A wide or no-ball also closes the window. Between overs, both the imminent unstarted over and the next over may be open.

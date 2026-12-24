@@ -110,3 +110,23 @@ export function scoreLine(b: Ball) {
     " overs"
   );
 }
+
+export function predictionTargets(score: Score) {
+  const s = current(score);
+  const active = Math.floor(s.legal / 6) + 1;
+  const targets: { cycle: number; innings: number; over: number }[] = [];
+  if (s.legal % 6 === 0 && s.overRuns === 0 && active <= 20)
+    targets.push({ cycle: s.cycle, innings: s.innings, over: active });
+  if (active < 20)
+    targets.push({ cycle: s.cycle, innings: s.innings, over: active + 1 });
+  // Offer the next opener while the final overs, wickets or chase are live.
+  if (
+    s.legal >= 108 ||
+    s.wickets >= 8 ||
+    (s.target > 0 && s.target - s.runs <= 18)
+  ) {
+    const next = current({ ...s, ended: true });
+    targets.push({ cycle: next.cycle, innings: next.innings, over: 1 });
+  }
+  return targets;
+}

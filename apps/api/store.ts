@@ -69,7 +69,7 @@ export async function connect() {
   await Promise.all(mongoose.modelNames().map((k) => mongoose.model(k).init()));
   await State.updateOne(
     { key: "demo" },
-    { $setOnInsert: { score: initial(), due: 0, revision: 0 } },
+    { $setOnInsert: { score: initial(), due: Date.now() + 2500, revision: 0 } },
     { upsert: true },
   );
 }

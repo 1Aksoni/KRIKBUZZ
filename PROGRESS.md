@@ -57,3 +57,5 @@ Player and team Q&A added. Eight tests passed including database comparisons. Na
 Durable worker and coverage probe added. Eight tests passed including recovery, conditional claims and cooldown. Monitoring the live sample starting at delivery 862.
 
 Real moderation isolated test passed sequentially. Benign 200, abuse 422, invalid key 503, one stored and broadcast message, five ball events. Six simultaneous attempts with invalid credentials produced five 503 and one 429. Parallel benign provider attempts timed out twice.
+
+Nine Vitest and four WebKit cases passed, including opening extras, concurrent first picks and refresh restoration. Vite logged socket resets after test teardown.

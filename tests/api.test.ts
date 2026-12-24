@@ -49,7 +49,25 @@ test("match integration", async () => {
   await post("simulate").expect(403);
   data.email = "admin" + data.email;
   await register(data, true);
+  const opening = { innings: 1, over: 1, bucket: "11+" };
+  expect(
+    (
+      await Promise.all([
+        post("predictions", opening),
+        post("predictions", opening),
+      ])
+    )
+      .map((r) => r.status)
+      .sort(),
+  ).toEqual([200, 409]);
+  const mine = await api
+    .get(path + "predictions")
+    .set("Authorization", "Bearer " + token)
+    .expect(200);
+  expect(mine.body.picks[0]).toMatchObject(opening);
+  await State.updateOne({ key: "demo" }, { due: 0 });
   await post("simulate", {}, await login()).expect(200);
+  await post("predictions", opening).expect(409);
   const pick = { innings: 1, over: 2, bucket: "6-10" };
   await post("predictions", { ...pick, bucket: "bad" }).expect(400);
   expect(
@@ -102,7 +120,12 @@ test("match integration", async () => {
   await expect.poll(() => events.length).toBe(13);
   expect(events).toEqual(Array.from({ length: 13 }, (_, i) => i + 1));
   await post("predictions", pick).expect(409);
-  expect((await api.get(path + "leaderboard")).body[0].points).toBe(10);
+  const firstTotal = (await Balls.findOne({ complete: true, over: 1 }).orFail())
+    .total;
+  const expectedPoints = 10 + (firstTotal >= 11 ? 10 : firstTotal >= 6 ? 3 : 0);
+  expect((await api.get(path + "leaderboard")).body[0].points).toBe(
+    expectedPoints,
+  );
   expect((await post("ask", { question: "score" })).body.answer).toContain(
     "runs",
   );
@@ -163,7 +186,9 @@ test("match integration", async () => {
   await mongoose.connection.transaction((session) =>
     settle(completed, session),
   );
-  expect((await api.get(path + "leaderboard")).body[0].points).toBe(10);
+  expect((await api.get(path + "leaderboard")).body[0].points).toBe(
+    expectedPoints,
+  );
   await advance();
   second.close();
   close();
@@ -225,6 +250,7 @@ test("match integration", async () => {
 
     { score: { ...nextScore, innings: 2, ended: true } },
   );
+  await post("predictions", { ...opening, cycle: 2 }).expect(200);
   await post("predictions", { ...pick, cycle: 1 }).expect(409);
   await post("predictions", { ...pick, cycle: 2 }).expect(200);
   redis.disconnect();
