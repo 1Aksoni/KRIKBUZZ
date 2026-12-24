@@ -1,0 +1,33 @@
+body {
+  background: #090f1c;
+  color: #eef4ff;
+  font: 1rem system-ui;
+  margin: auto;
+  max-width: 35rem;
+  padding: 1rem;
+}
+strong,
+a {
+  color: #60efbb;
+}
+b {
+  font-size: 3rem;
+}
+section {
+  background: #121d30;
+  border-radius: 1rem;
+  padding: 1rem;
+}
+table {
+  width: 100%;
+  text-align: left;
+  font-size: 0.9rem;
+}
+caption {
+  text-align: left;
+  margin: 1rem 0;
+}
+a {
+  display: inline-block;
+  margin-top: 2rem;
+}

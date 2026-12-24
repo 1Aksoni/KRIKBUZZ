@@ -162,3 +162,21 @@ export function useStream(score?: Score) {
     };
   }, [ready]);
 }
+
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  void navigator.serviceWorker
+    .register("/sw.js")
+    .catch(() => console.warn("Offline scorecard unavailable"));
+  live.subscribe(({ balls }, previous) => {
+    const ball = balls[0];
+    if (!ball || previous.balls[0]?.seq === ball.seq) return;
+    try {
+      localStorage.setItem(
+        "krikbuzz.score",
+        JSON.stringify({ score: ball.score, time: ball.time }),
+      );
+    } catch {
+      /* Storage may be disabled. */
+    }
+  });
+}

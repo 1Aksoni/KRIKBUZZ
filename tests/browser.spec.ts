@@ -119,3 +119,31 @@ test("dialog focus, keyboard wrap, Escape and live region", async ({
     320,
   );
 });
+
+test("service worker serves an offline public scorecard", async ({
+  page,
+  context,
+}) => {
+  await page.goto(webUrl);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.waitForFunction(
+    () =>
+      !!navigator.serviceWorker.controller &&
+      !!localStorage.getItem("krikbuzz.score"),
+  );
+  const saved = await page.evaluate(
+    () => JSON.parse(localStorage.getItem("krikbuzz.score")!).score,
+  );
+  await context.setOffline(true);
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Last saved score" }),
+  ).toBeVisible();
+  await expect(page.locator("b")).toHaveText(saved.runs + "/" + saved.wickets);
+  await expect(page.locator("tbody tr")).toHaveCount(11);
+  await context.setOffline(false);
+  await page.goto(webUrl);
+  await expect(page.locator(".score")).toBeVisible();
+});
