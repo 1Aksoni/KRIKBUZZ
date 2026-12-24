@@ -74,3 +74,5 @@ WebKit offline reload passed with 11 batter rows and successful return to live d
 Voice input passed a simulated browser SpeechRecognition result and keyboard editing test. Physical microphone capture and vendor availability are unverified.
 
 Wicket Web Push is optional behind VAPID settings. Auth, endpoint restrictions, subscription lifecycle and mocked wicket delivery passed after correcting the web-push v4 named import. No actual device subscription or alert was sent.
+
+Real staggered send test initially yielded four approvals, one timeout and a 429. After one bounded timeout retry the same check returned five 200 and one 429. Separate benign 200, abusive 422 and invalid provider 503. Six approved messages persisted and broadcast, seven balls delivered throughout. Secret scan found no matching local credentials in tracked files or dist.

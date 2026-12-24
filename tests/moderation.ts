@@ -73,10 +73,14 @@ try {
     process.env.GEMINI_API_KEY = "invalid-test-key";
     const failure = await send("Should not be stored", invalid);
     console.log({ failure });
-    // Verify the rolling limit separately with a fresh identity and simultaneous attempts.
+    process.env.GEMINI_API_KEY = key;
+    // Verify the rolling limit separately with a fresh identity with staggered requests within 10 seconds.
     const other = await user();
     const limited = await Promise.all(
-      Array.from({ length: 6 }, () => send("Rate probe", other)),
+      Array.from({ length: 6 }, async (_, i) => {
+        await new Promise((r) => setTimeout(r, i * 1200));
+        return send("Nice shot for the crowd! " + i, other);
+      }),
     );
     await new Promise((r) => setTimeout(r, 2400));
     const saved = await Chat.find().lean();
@@ -90,11 +94,15 @@ try {
     assert.equal(blocked, 422);
     assert.equal(failure, 503);
     assert.equal(limited.filter((n) => n === 429).length, 1);
-    assert.deepEqual(
-      saved.map((m) => m.text),
-      [good],
-    );
-    assert.deepEqual(received, [good]);
+    const allowed = [
+      good,
+      ...limited.flatMap((status, i) =>
+        status === 200 ? ["Nice shot for the crowd! " + i] : [],
+      ),
+    ].sort();
+    assert.deepEqual(saved.map((m) => m.text).sort(), allowed);
+    assert.deepEqual(received.sort(), allowed);
+    assert.equal(limited.filter((n) => n === 200).length, 5);
     assert.ok(balls.length >= 2);
   } finally {
     clearInterval(timer);

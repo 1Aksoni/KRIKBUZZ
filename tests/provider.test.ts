@@ -67,6 +67,32 @@ test("Gemini sends server credentials and parses only completed output", async (
   }
 });
 
+test("moderation retries a transport timeout once and never retries a rejection", async () => {
+  vi.stubEnv("AI_PROVIDER", "gemini");
+  vi.stubEnv("GEMINI_API_KEY", crypto.randomUUID());
+  const timeout = new DOMException("timeout", "TimeoutError");
+  const send = vi
+    .fn()
+    .mockRejectedValueOnce(timeout)
+    .mockResolvedValueOnce(
+      Response.json({
+        candidates: [
+          { finishReason: "STOP", content: { parts: [{ text: "BLOCK" }] } },
+        ],
+      }),
+    )
+    .mockRejectedValue(timeout);
+  vi.stubGlobal("fetch", send);
+  try {
+    expect(await askModel("Moderate", "bad")).toBe("BLOCK");
+    expect(send).toHaveBeenCalledTimes(2);
+    await expect(askModel("Moderate", "check")).rejects.toThrow("timeout");
+    expect(send).toHaveBeenCalledTimes(4);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+});
 test("reports rate limiting and skips the next batch during cooldown", async () => {
   vi.stubEnv("AI_PROVIDER", "gemini");
   vi.stubEnv("GEMINI_API_KEY", crypto.randomUUID());
