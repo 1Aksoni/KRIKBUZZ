@@ -35,3 +35,18 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+self.addEventListener("push", (event) => {
+  if (!event.data) return;
+  const { seq, body } = event.data.json();
+  event.waitUntil(
+    self.registration.showNotification("Krikbuzz Live", {
+      body,
+      tag: "wicket-" + seq,
+      icon: "/icon-192.png",
+    }),
+  );
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow("/"));
+});

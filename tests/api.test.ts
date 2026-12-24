@@ -1,3 +1,6 @@
+import * as webpush from "web-push";
+import { notifyWicket } from "../apps/api/alerts";
+import { delivery, initial } from "../packages/shared";
 import { test, expect, vi } from "vitest";
 import request from "supertest";
 import mongoose from "mongoose";
@@ -18,6 +21,7 @@ import {
   settle,
   state,
 } from "../apps/api/store";
+vi.mock("web-push", { spy: true });
 test("match integration", async () => {
   await connect();
   const api = request(app),
@@ -277,6 +281,42 @@ test("match integration", async () => {
   await processSummary();
   expect(await summaries()).toHaveLength(2);
   expect((await summaries())[1]).toEqual(results[0]);
+  const keys = webpush.generateVAPIDKeys();
+  vi.stubEnv("VAPID_PUBLIC_KEY", keys.publicKey);
+  vi.stubEnv("VAPID_PRIVATE_KEY", keys.privateKey);
+  vi.stubEnv("VAPID_SUBJECT", "mailto:test@example.org");
+  const send = vi
+    .spyOn(webpush, "sendNotification")
+    .mockResolvedValue({ statusCode: 201, headers: {}, body: "" });
+  try {
+    const subscription = {
+      keys: { p256dh: keys.publicKey, auth: "AAAAAAAAAAAAAAAAAAAAAA" },
+      endpoint: "https://fcm.googleapis.com/fcm/send/test",
+    };
+    await api
+      .post(path + "alerts")
+      .send(subscription)
+      .expect(401);
+    await post("alerts", {
+      ...subscription,
+      endpoint: "https://example.org/test",
+    }).expect(400);
+    await post("alerts", subscription).expect(200);
+    await notifyWicket(delivery(initial(), "6"));
+    expect(send).not.toHaveBeenCalled();
+    await notifyWicket(delivery(initial(), "W"));
+    expect(send).toHaveBeenCalledOnce();
+    expect(send.mock.calls[0][1]).toContain("Wicket!");
+    await api
+      .delete(path + "alerts")
+      .set("Authorization", "Bearer " + token)
+      .expect(200);
+    await notifyWicket(delivery(initial(), "W"));
+    expect(send).toHaveBeenCalledOnce();
+  } finally {
+    send.mockRestore();
+    vi.unstubAllEnvs();
+  }
   redis.disconnect();
   await mongoose.disconnect();
 }, 30000);

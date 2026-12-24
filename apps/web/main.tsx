@@ -1,3 +1,4 @@
+import { Alerts } from "./Alerts";
 import { Voice } from "./Voice";
 import { createRoot } from "react-dom/client";
 import { useEffect, useState, useRef, type FormEvent } from "react";
@@ -463,6 +464,7 @@ function App() {
                   </i>
                 ))}
             </div>
+            <Alerts />
           </section>
           <nav className="flex flex-wrap justify-around py-3 lg:hidden">
             {["feed", "predict", "leaders", "chat", "ask"].map((id) => (

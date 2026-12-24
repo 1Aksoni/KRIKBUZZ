@@ -72,3 +72,5 @@ All 8 expected answers matched MongoDB at completed innings seq 1024. Four used 
 WebKit offline reload passed with 11 batter rows and successful return to live data. The service worker caches only offline static assets. Browser installation prompts are device-specific.
 
 Voice input passed a simulated browser SpeechRecognition result and keyboard editing test. Physical microphone capture and vendor availability are unverified.
+
+Wicket Web Push is optional behind VAPID settings. Auth, endpoint restrictions, subscription lifecycle and mocked wicket delivery passed after correcting the web-push v4 named import. No actual device subscription or alert was sent.

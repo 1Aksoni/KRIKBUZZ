@@ -1,3 +1,4 @@
+import { notifyWicket } from "./alerts";
 import mongoose from "mongoose";
 import { z } from "zod";
 import type { ErrorRequestHandler } from "express";
@@ -36,6 +37,7 @@ export async function advance() {
   const ball = await tick(choices[Math.floor(Math.random() * choices.length)]);
   if (ball) {
     await publish(ball);
+    void notifyWicket(ball).catch(() => console.warn("Alerts unavailable"));
     if (ball.complete)
       await publish({ type: "leaderboard", rows: await board() });
   }
