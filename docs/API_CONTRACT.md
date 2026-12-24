@@ -178,3 +178,7 @@ Only demo is defined. Signup and login, health, match reads, chat history, leade
 GET /api/matches/demo/predictions uses Bearer auth and returns {picks:[{cycle,innings,over,bucket}]} for that user from the current cycle onward. POST still accepts the original body. Send optional cycle to reject stale submissions. The upcoming first over opens during the prior innings at 18 overs, eight wickets, or 18 runs left to chase. A fresh database allows 2.5 seconds before the first delivery. A wide or no-ball also closes the window. Between overs, both the imminent unstarted over and the next over may be open.
 
 GET /api/matches/demo/summaries?cycle=N returns {summaries:[{seq,cycle,innings,highlights}]} with exactly three strings per completed report, newest first. Omit cycle for the six latest. Socket type summaries invalidates the list. POST summary remains the on-demand current innings report.
+
+Score.card holds batting and bowling arrays, current striker, partner, next batter and bowler indexes, extras and freeHit. It can be missing in old innings. Delivery.players describes the pre-delivery participants and bowler credit. batRuns and extras split the team increment. Replay includes persisted commentary and its status. Only render an AI label for a nonempty saved line.
+
+Optional Bearer routes under /api/matches/demo/alerts support GET for the public VAPID key or null, POST with a PushSubscription JSON object, and DELETE to remove the signed-in fan’s endpoint. Successful changes return {enabled:true} or {enabled:false}.

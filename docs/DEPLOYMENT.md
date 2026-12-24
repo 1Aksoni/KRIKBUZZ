@@ -26,3 +26,5 @@ This is a deployment recipe. No public site has been provisioned. The target is 
 ## Local validation
 
 With Docker Desktop on macOS, an active demo API and .env, run npm run build then bash tests/proxy.sh. This uses only loopback port 15443, a disposable Caddy container, a local test CA trusted for this script, and a production-mode subscriber on 14400. The existing writer keeps the match moving. The proxy test checks static HTML, health, rejected origins and WSS. It does not register DNS, request a public certificate or sign into a hosting account.
+
+Optional push uses VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT in the private environment file. Keep one stable pair across restarts. See README.md for registration. The feature stays hidden without all three values.

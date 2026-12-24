@@ -14,3 +14,5 @@ All records belong to demo. Adding matches requires scoping the indexes and Redi
 Ball now also stores batRuns, extras and players (batter, nonStriker, bowler, credited). Each score embeds a bounded card for the current innings. Legacy snapshots are readable without a card. No backfill of unknown players.
 
 Ball.commentaryStatus transitions pending → processing → complete or retry. dueAt is the retry or lease deadline in epoch ms. attempts counts claims, commentaryAt timestamps new completions. The worker infers legacy completion from existing commentary and queues empty records without changing player facts. An index covers status, dueAt and seq.
+
+Innings-ending balls also store summaryDue, an internal summaryLease and eventually highlights[3]. The delivery's seq identifies its recap, scoped to score.cycle and score.innings. A sparse summaryDue index handles recovery, and score.ended + seq supports retrieval. Alert stores user, endpoint and subscription keys, with unique indexes on user and endpoint. Never return subscription credentials to other fans.

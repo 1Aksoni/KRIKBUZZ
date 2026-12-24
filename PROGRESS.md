@@ -1,4 +1,16 @@
-# Phase 5 · local verification
+# Krikbuzz Live · Completion status
+
+**Local implementation and verification complete. Public test blocked by the absence of a public URL.** See [FINAL_AUDIT.md](FINAL_AUDIT.md) for the current requirement matrix. Earlier entries below record the state at each milestone and have been superseded where applicable.
+
+- M1–M7 implemented and checked locally, including first-over picks, player scores, commentary recovery, real moderation and keyboard navigation. G1 and G2 passed local verification.
+- Final run passed lint, build, 10 Vitest cases and 7 WebKit scenarios. Two-instance load at 50 clients recorded 31/35/43 ms median/p95/max. Local TLS proxy recorded 39/61/63 ms. Both had 100/100 replayed deliveries and zero gaps or duplicates.
+- Real provider probes confirmed both 100-ball windows eventually complete, 8/8 correct statistics with four model timeouts handled by deterministic fallback, and five allowed chat messages before throttling the sixth.
+- Offline reload verified. Real microphone, Web Push subscription and manual assistive technology checks are outstanding. VAPID credentials are optional. No new public infrastructure or remote repository was created.
+- Next release action is an authorized public deployment and public load run. Monitor daily Gemini quota, API errors and worker delay. See [deployment](docs/DEPLOYMENT.md).
+
+## Historical baseline and milestones
+
+### Phase 5 · local verification
 
 |Requirement|Implementation and evidence|Remaining work|
 |---|---|---|
