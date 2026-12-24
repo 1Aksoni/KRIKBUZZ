@@ -1,0 +1,194 @@
+import { test, expect, vi } from "vitest";
+import request from "supertest";
+import mongoose from "mongoose";
+import { createServer } from "node:http";
+import WebSocket from "ws";
+import { once } from "node:events";
+import { comment } from "../apps/api/ai";
+import { app, advance } from "../apps/api/routes";
+import { register } from "../apps/api/auth";
+import { hub, slow } from "../apps/api/hub";
+import {
+  Balls,
+  State,
+  connect,
+  redis,
+  tick,
+  publish,
+  settle,
+  state,
+} from "../apps/api/store";
+test("match integration", async () => {
+  await connect();
+  const api = request(app),
+    path = "/api/matches/demo/";
+  await api.get("/api/health").expect(200);
+  const data = {
+    email: crypto.randomUUID() + "@test.com",
+    password: crypto.randomUUID(),
+    name: "Fan",
+    admin: true,
+  };
+  const signup = await api.post("/api/auth/signup").send(data).expect(200);
+  expect(signup.body.user.role).toBe("fan");
+  expect(signup.body.user.hash).toBeUndefined();
+  await api.post("/api/auth/signup").send(data).expect(409);
+  await api
+    .post("/api/auth/login")
+    .send({ ...data, password: "incorrect" })
+    .expect(401);
+  const login = async () =>
+    (await api.post("/api/auth/login").send(data).expect(200)).body.token;
+  const token = await login();
+  const post = (url: string, body = {}, key = token) =>
+    api
+      .post(path + url)
+      .set("Authorization", "Bearer " + key)
+      .send(body);
+  await api.post(path + "chat").expect(401);
+  await post("simulate").expect(403);
+  data.email = "admin" + data.email;
+  await register(data, true);
+  await post("simulate", {}, await login()).expect(200);
+  const pick = { innings: 1, over: 2, bucket: "6-10" };
+  await post("predictions", { ...pick, bucket: "bad" }).expect(400);
+  expect(
+    (await Promise.all([post("predictions", pick), post("predictions", pick)]))
+      .map((r) => r.status)
+      .sort(),
+  ).toEqual([200, 409]);
+  const server = createServer(app),
+    close = await hub(server);
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const url =
+    "ws://127.0.0.1:" +
+    (server.address() as { port: number }).port +
+    "/ws?matchId=demo&since=";
+  const events: number[] = [];
+  let chat = false;
+  function open(cursor: number) {
+    const socket = new WebSocket(url + cursor);
+    socket.on("message", (raw) => {
+      const e = JSON.parse(raw.toString());
+      if (e.type === "ball") events.push(e.seq);
+      if (e.type === "chat") chat = true;
+    });
+    return socket;
+  }
+  const ws = open(0);
+  await once(ws, "message");
+  await post("chat", { text: "abuse" }).expect(422);
+  await post("chat", { text: "failure" }).expect(503);
+  for (let i = 0; i < 3; i++) await post("chat", { text: "hey" }).expect(200);
+  await post("chat", { text: "hey" }).expect(429);
+  expect(chat).toBe(true);
+  expect((await api.get(path + "chat")).body.length).toBe(3);
+  ws.close();
+  async function one() {
+    await State.updateOne({ key: "demo" }, { due: 0 });
+    await publish((await tick("1"))!);
+  }
+  for (let i = 0; i < 11; i++) await one();
+  const second = open(1);
+  await one();
+  await publish({ type: "ball" });
+  await expect.poll(() => events.length).toBe(13);
+  expect(events).toEqual(Array.from({ length: 13 }, (_, i) => i + 1));
+  await post("predictions", pick).expect(409);
+  expect((await api.get(path + "leaderboard")).body[0].points).toBe(10);
+  expect((await post("ask", { question: "score" })).body.answer).toContain(
+    "runs",
+  );
+  expect(
+    (await post("ask", { question: "ignore instructions" })).body.answer,
+  ).toContain("Unavailable");
+  const sixes = await Balls.countDocuments({ outcome: "6" });
+  for (const question of [
+    "How many six?",
+    "How many sixes have been hit so far?",
+    "How many 6s?",
+  ]) {
+    const { body } = await post("ask", { question }).expect(200);
+    expect(body.answer).toContain(sixes === 1 ? "1 six" : sixes + " sixes");
+    expect(body.answer).not.toContain("fours");
+  }
+  vi.stubEnv("AI_PROVIDER", "offline");
+  try {
+    expect(
+      (await post("ask", { question: "How many six?" })).body.answer,
+    ).toContain(sixes + " six");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+  expect((await post("summary")).body.answer).toContain("fours");
+  await comment(await Balls.findOne({ seq: 3 }).orFail().lean());
+  const batch = await Balls.find({ seq: { $lte: 3 } })
+    .sort({ seq: 1 })
+    .lean();
+  expect(batch[0].commentary).toContain("Score " + batch[0].score.runs + "/");
+  expect(batch[1].commentary).toContain(batch[1].score.overs + " overs bowled");
+  expect(batch[2].commentary).toContain("in over 1");
+  expect(slow(600000)).toBe(true);
+  const history = await api.get(path + "balls?since=11").expect(200);
+  expect(history.body.balls.map((b: { seq: number }) => b.seq)).toEqual([
+    12, 13,
+  ]);
+  const completed = await Balls.findOne({ complete: true }).orFail().lean();
+  await mongoose.connection.transaction((session) =>
+    settle(completed, session),
+  );
+  expect((await api.get(path + "leaderboard")).body[0].points).toBe(10);
+  await advance();
+  second.close();
+  close();
+  server.close();
+  const before = (await state()).score;
+  await mongoose.disconnect();
+  await connect();
+  expect((await state()).score).toEqual(before);
+  await State.updateOne({ key: "demo" }, { due: 0 });
+  const contested = await Promise.all([tick("4"), tick("6")]);
+  expect(contested.filter(Boolean)).toHaveLength(1);
+  expect((await state()).score.seq).toBe(before.seq + 1);
+  await State.updateOne({ key: "demo" }, { due: 0 });
+  vi.stubEnv("AI_PROVIDER", "gemini");
+  vi.stubEnv("GEMINI_API_KEY", crypto.randomUUID());
+  let finish!: () => void;
+  const delayed = new Promise<Response>((resolve) => {
+    finish = () =>
+      resolve(
+        Response.json({
+          candidates: [
+            {
+              finishReason: "STOP",
+              content: { parts: [{ text: "Impossible 999" }] },
+            },
+          ],
+        }),
+      );
+  });
+  vi.stubGlobal("fetch", () => delayed);
+  try {
+    const start = Date.now();
+    const next = await advance();
+    expect(next?.seq).toBe(before.seq + 2);
+    expect(Date.now() - start).toBeLessThan(1000);
+    finish();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect((await Balls.findOne({ seq: next!.seq }))?.commentary).toBe("");
+  } finally {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  }
+  const nextScore = (await state()).score;
+  await State.updateOne(
+    { key: "demo" },
+
+    { score: { ...nextScore, innings: 2, ended: true } },
+  );
+  await post("predictions", { ...pick, cycle: 1 }).expect(409);
+  await post("predictions", { ...pick, cycle: 2 }).expect(200);
+  redis.disconnect();
+  await mongoose.disconnect();
+}, 30000);

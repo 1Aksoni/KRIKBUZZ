@@ -1,0 +1,87 @@
+import { test, expect } from "@playwright/test";
+const webUrl = process.env.KRIK_WEB_URL || "http://127.0.0.1:5173";
+test("mobile fan", async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 360, height: 800 } });
+  await page.goto(webUrl);
+  await expect(page.getByText("Connected", { exact: true })).toBeVisible();
+  await expect(page.locator("article").first()).toBeVisible();
+  await page.getByText("Sign in").click();
+  await page.getByText("Create account").click();
+  await page.getByLabel("Name", { exact: true }).fill("Fan");
+  await page.getByLabel("Email").fill(crypto.randomUUID() + "@demo.org");
+  await page.getByLabel("Password").fill(crypto.randomUUID());
+  await page.getByText("Continue").click();
+  await expect(page.getByText(/Sign out/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/Fan · Sign out/)).toBeVisible();
+  await page.getByText("6-10", { exact: true }).click();
+  await expect(page.getByText(/Locked in/)).toBeVisible();
+  const text = crypto.randomUUID();
+  await page.getByLabel("Message").fill(text);
+  await page.getByText("Send", { exact: true }).click();
+  await expect(page.getByText(text)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    360,
+  );
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await expect(page.locator(".score")).toBeVisible();
+});
+test("failed snapshot and retry", async ({ page }) => {
+  await page.route("**/api/matches", (r) =>
+    r.fulfill({ status: 503, json: { error: "down" } }),
+  );
+  await page.goto(webUrl);
+  await expect(page.getByText("Loading match…")).toBeVisible();
+  await expect(page.getByText(/Retry/)).toBeVisible({ timeout: 12000 });
+  await page.unroute("**/api/matches");
+  await page.getByText(/Retry/).click();
+  await expect(page.getByText("Connected", { exact: true })).toBeVisible();
+});
+test("reconnect socket", async ({ page }) => {
+  let first = true;
+  await page.routeWebSocket("**/ws?*", (ws) => {
+    if (first) {
+      first = false;
+      setTimeout(() => ws.close(), 300);
+    } else ws.connectToServer();
+  });
+  await page.goto(webUrl);
+  await expect(page.getByText("Reconnecting")).toBeVisible();
+  await expect(page.getByText("Connected", { exact: true })).toBeVisible();
+  await expect(page.locator("#feed article").first()).toBeVisible();
+});
+test("login survives refresh and clears on logout or a rejected token", async ({
+  page,
+}) => {
+  const email = crypto.randomUUID() + "@demo.org",
+    password = crypto.randomUUID();
+  const signup = await page.request.post(webUrl + "/api/auth/signup", {
+    data: { email, password, name: "Test Fan" },
+  });
+  expect(signup.ok()).toBeTruthy();
+  await page.goto(webUrl);
+  const signIn = page.getByRole("button", { name: "Sign in", exact: true });
+  const signOut = page.getByRole("button", { name: /Test Fan · Sign out/ });
+  async function login() {
+    await signIn.click();
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password").fill(password);
+    await page.getByText("Continue").click();
+    await expect(signOut).toBeVisible();
+    await page.reload();
+    await expect(signOut).toBeVisible();
+  }
+  await login();
+  await signOut.click();
+  await page.reload();
+  await expect(signIn).toBeVisible();
+  await login();
+  await page.route("**/api/matches/demo/ask", (r) =>
+    r.fulfill({ status: 401, json: { error: "Sign in required" } }),
+  );
+  await page.getByLabel("Question").fill("score");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(signIn).toBeVisible();
+  await page.reload();
+  await expect(signIn).toBeVisible();
+});

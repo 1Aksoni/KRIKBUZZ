@@ -1,0 +1,176 @@
+## 5. Mandatory API contracts
+
+Preserve the following endpoints and required request/response shapes.
+
+### Health
+
+```http
+GET /api/health
+```
+
+Response:
+
+```json
+{ "status": "ok" }
+```
+
+### Authentication
+
+```http
+POST /api/auth/signup
+```
+
+Request:
+
+```json
+{
+  "email": "fan@example.com",
+  "password": "password",
+  "name": "Fan"
+}
+```
+
+```http
+POST /api/auth/login
+```
+
+Request:
+
+```json
+{
+  "email": "fan@example.com",
+  "password": "password"
+}
+```
+
+Both authentication endpoints return:
+
+```json
+{
+  "token": "...",
+  "user": {}
+}
+```
+
+Use Bearer token authentication for protected endpoints.
+
+### Matches
+
+```http
+GET /api/matches
+GET /api/matches/:id/balls?since=<seq>
+```
+
+The balls endpoint returns:
+
+```json
+{
+  "balls": []
+}
+```
+
+Return all balls after the specified sequence number in ascending order.
+
+### WebSocket
+
+```text
+/ws?matchId=<id>&since=<seq>
+```
+
+Every ball event must contain:
+
+```json
+{
+  "type": "ball",
+  "seq": 101
+}
+```
+
+Include the necessary ball and score information while preserving these required fields.
+
+### Predictions
+
+```http
+POST /api/matches/:id/predictions
+```
+
+Request:
+
+```json
+{
+  "innings": 1,
+  "over": 11,
+  "bucket": "6-10"
+}
+```
+
+Valid buckets:
+
+- 0-5
+- 6-10
+- 11+
+
+### Leaderboard
+
+```http
+GET /api/matches/:id/leaderboard
+```
+
+### Chat
+
+```http
+POST /api/matches/:id/chat
+```
+
+Request:
+
+```json
+{
+  "text": "What a brilliant six!"
+}
+```
+
+### AI match questions
+
+```http
+POST /api/matches/:id/ask
+```
+
+Request:
+
+```json
+{
+  "question": "Who scored the most runs?"
+}
+```
+
+Response:
+
+```json
+{
+  "answer": "..."
+}
+```
+
+### Admin simulation
+
+```http
+POST /api/matches/:id/simulate
+```
+
+Only admins can access this endpoint.
+
+Additional endpoints may be introduced when necessary, but never replace mandatory endpoints.
+
+## 6. Mandatory functional requirements
+
+## Implemented details
+
+Only demo is defined. Signup and login, health, match reads, chat history, leaderboard and the socket are public. Other writes require a Bearer token. The simulator additionally checks the admin flag. Successful requests use 200. Input errors use 400, authentication 401, forbidden 403, conflicts 409, blocked messages 422, rate limit 429 and service errors 503.
+
+- GET matches returns an array of {id,score}. Score includes seq, cycle, innings, target, runs, wickets, legal, overRuns, overs (string), rate and ended.
+- GET balls and the ball socket event share seq, type, score, outcome, over (one-based), total (runs this over so far), complete, time (epoch ms) and commentary. since is exclusive and defaults to zero. Extras are Wd and Nb. W is a wicket.
+- Predictions can include cycle to reject stale UI submissions. Success returns {accepted:true}. The next over is one after the active over. The following over becomes active immediately on the sixth legal ball.
+- GET leaderboard returns up to 20 {_id,name,points} entries. POST simulate returns {ball} with null until the next tick is due.
+- GET chat returns the latest 50 messages oldest first. POST returns the stored {_id,name,text} record. POST summary accepts {} and returns {answer} for the current innings.
+- Additional socket events are {type:"commentary",seq,commentary}, {type:"chat",message} and {type:"leaderboard",rows}. Only balls replay. Re-read chat and leaderboard on reconnect. Replayed balls include any saved commentary.

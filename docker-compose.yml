@@ -1,0 +1,14 @@
+services:
+ mongo:
+  image: mongo:8
+  command: mongod --replSet rs0 --bind_ip_all
+  ports: ["127.0.0.1:27017:27017"]
+  volumes: ["data:/data/db"]
+  healthcheck:
+   test: ["CMD-SHELL", "mongosh --quiet --eval 'try {rs.status()} catch(e) {rs.initiate()}'"]
+   interval: 5s
+ redis:
+  image: redis:7
+  ports: ["127.0.0.1:6379:6379"]
+volumes:
+ data: {}

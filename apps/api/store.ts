@@ -1,0 +1,97 @@
+import mongoose, { Schema, model } from "mongoose";
+import { Redis } from "ioredis";
+import {
+  delivery,
+  initial,
+  points,
+  type Ball,
+  type Score,
+  type Outcome,
+} from "../../packages/shared";
+export const redis = new Redis(process.env.REDIS!);
+export const State = model<{
+  key: string;
+  score: Score;
+  due: number;
+  revision: number;
+}>(
+  "State",
+  new Schema({
+    key: { type: String, unique: true },
+    score: Object,
+    due: Number,
+    revision: Number,
+  }),
+);
+const schema = new Schema<Ball>({
+  seq: { type: Number, unique: true },
+  score: Schema.Types.Mixed,
+  outcome: String,
+  type: String,
+  total: Number,
+  over: Number,
+  complete: Boolean,
+  time: Number,
+  commentary: String,
+});
+schema.index({ "score.cycle": 1, "score.innings": 1, seq: 1 });
+export const Balls = model("Ball", schema);
+const picks = new Schema({
+  cycle: Number,
+  innings: Number,
+  over: Number,
+  user: String,
+  name: String,
+  bucket: { type: String, required: true },
+  points: Number,
+});
+picks.index({ cycle: 1, innings: 1, over: 1, user: 1 }, { unique: true });
+export const Picks = model("Pick", picks);
+export const Chat = model("Chat", new Schema({ name: String, text: String }));
+export async function connect() {
+  await mongoose.connect(process.env.MONGO!);
+  await Promise.all(mongoose.modelNames().map((k) => mongoose.model(k).init()));
+  await State.updateOne(
+    { key: "demo" },
+    { $setOnInsert: { score: initial(), due: 0, revision: 0 } },
+    { upsert: true },
+  );
+}
+export const state = () => State.findOne({ key: "demo" }).orFail();
+export const publish = (data: object) =>
+  redis.publish("krik:" + mongoose.connection.name, JSON.stringify(data));
+export async function tick(outcome: Outcome) {
+  return mongoose.connection.transaction(async (session) => {
+    const doc = await state().session(session);
+    if (doc.due > Date.now()) return;
+    const ball = delivery(doc.score, outcome);
+    doc.score = ball.score;
+    doc.due = ball.time + 2000;
+    await doc.save({ session });
+    await new Balls(ball).save({ session });
+    await settle(ball, session);
+    return ball;
+  });
+}
+
+export async function settle(ball: Ball, session: mongoose.ClientSession) {
+  if (ball.complete) {
+    const { cycle, innings } = ball.score;
+    const rows = await Picks.find({
+      cycle,
+      innings,
+      over: ball.over,
+      points: null,
+    }).session(session);
+    if (rows.length)
+      await Picks.bulkWrite(
+        rows.map((p) => ({
+          updateOne: {
+            filter: { _id: p._id, points: null },
+            update: { $set: { points: points(ball.total, p.bucket) } },
+          },
+        })),
+        { session },
+      );
+  }
+}

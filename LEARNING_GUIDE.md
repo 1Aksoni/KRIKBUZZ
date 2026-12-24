@@ -1,0 +1,24 @@
+# Learn by tracing one over
+
+Start with [the walkthrough](docs/WALKTHROUGH.md). Run npm run verify before changing a rule. The integration test uses one continuous scenario so you can follow one fan from signup to settlement.
+
+## Identity and access
+Read apps/api/auth.ts, then apps/api/main.ts. Signup parses a small allowed set of fields, hashes the password with bcrypt and signs a 12-hour JWT. Try adding admin to signup in tests/api.test.ts. Zod strips it. Only the seed passes the second argument to register. Each protected request reloads the user so a role change applies immediately. Embedding the role in the token would save a read but leave stale permissions. Interview prompt — What happens if a token leaks? It remains valid until expiry unless the account is removed or the signing key rotates. There is no per-token revocation.
+
+## Scoring and storage
+Read packages/shared/index.ts and tests/core.test.ts before apps/api/store.ts. Delivery copies the previous state. At 0.5 overs a wide adds a run and leaves legal at five. A single then finishes the over. The display reads 1.0 and the rate uses runs times six divided by legal balls. Decimal arithmetic on the display would give wrong results. A snapshot avoids replaying every ball on restart. Mongo transactions keep history consistent with that snapshot. Interview prompt — Why keep seq across cycles? A reconnecting fan can use one cursor forever. The simulator handles single-run extras and simple wickets. It has no player or free-hit model.
+
+## Delivery and recovery
+Read apps/api/hub.ts and apps/web/live.ts together. Imagine losing the network at 42 and reconnecting at 50. The client requests since=42. Mongo supplies 43 through 50. A Redis signal for 51 during the read sets dirty so the loop checks again. An in-memory queue per fan would grow during long catch-up. Interview prompt — Can Redis lose a signal? Yes. The next wake or heartbeat checks Mongo. The tradeoff is a query per subscriber. See tests/api.test.ts and tests/load.ts. The load test checks strict order across two processes.
+
+## Predictions
+Trace POST predictions in apps/api/routes.ts to settle in apps/api/store.ts. A revision write forces the prediction and scoring transactions to contend on the same document. A plain read followed by a separate insert could admit a late pick. The unique index covers repeat requests and includes cycle so a future match can reuse over numbers. Interview prompt — Why store points on each pick? Repeating settlement matches only null points and summing rows avoids double credit. tests/api.test.ts retries settlement and checks the total. Summing the whole history will eventually become expensive.
+
+## Chat
+Follow the chat handler in apps/api/routes.ts, then Panel in apps/web/main.tsx. Redis removes attempts older than ten seconds and atomically checks the remaining count across processes. A fixed window could allow ten attempts around a boundary. Rejected attempts consume quota too. Moderation runs before insertion. Approved records trigger a socket notification and a query refresh. Interview prompt — What if the provider fails? The handler returns 503 and stores nothing. tests/api.test.ts checks this and abusive input with the test provider. Model classification quality still needs real examples.
+
+## AI
+Read apps/api/ai.ts. The scorer publishes first. Commentary then combines approved clauses and saves by seq even when jobs finish out of order. A question such as “How many sixes?” selects a known statistic. Application code counts deliveries and sends verified wording options to the model. Unsupported questions never become queries. Free-form generation would require stronger fact checking. Interview prompt — What stops a slow model exhausting memory? Eight in-flight slots and a timeout, with no waiting queue. Dropped reports are not retried. See tests/provider.test.ts for abort and tests/api.test.ts for delayed and invalid output.
+
+## Browser
+Read apps/web/main.tsx and apps/web/live.ts. TanStack Query loads the initial score and refreshes server-owned lists. Zustand holds the token, socket status and a bounded recent feed. A full refetch per delivery would redraw a growing history. Interview prompt — How does refresh preserve a login? The store restores the name and JWT from sessionStorage in the same tab. It clears them on sign-out, expiry or an authenticated 401. The browser reads exp for display timing. Express verifies the token on protected requests. Same-origin scripts can read sessionStorage, so avoid unsafe HTML and third-party scripts. tests/browser.spec.ts covers a mobile signup, prediction, chat, snapshot retry and socket reconnect. The current browser matrix covers WebKit only.

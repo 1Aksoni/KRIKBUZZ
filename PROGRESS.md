@@ -1,0 +1,51 @@
+# Phase 5 · local verification
+
+|Requirement|Implementation and evidence|Remaining work|
+|---|---|---|
+|M1|auth.ts and main.ts. Signup, password checks, duplicate, privilege filtering and protected/admin requests pass in api.test.ts.|Seed CLI itself untested. Add sign-in throttling before hosting.|
+|M2|shared scoring and store.ts. Core rules, chase, cycle, database reconnect and competing ticks tested.|No long soak or forced process crash. Simplified extras.|
+|M3|hub.ts and live.ts. Ordered catch-up, duplicate wakes, gap predicate, reconnect and 50-client test.|Slow-consumer threshold unit checked only. Replay overlap timing not deterministically forced.|
+|M4|routes.ts and store.ts. Concurrent duplicate, late pick, points bands, cycle key and repeated settlement tested.|No credit on an unfinished over.|
+|M5|Redis sliding limit and moderated chat. Mock rejection, failure, persistence, broadcast and limit tested.|Real moderation needs Gemini credentials.|
+|M6|ai.ts. Mock commentary, supported and refused questions, delayed invalid response and timeout tested.|Real provider output, latency and quotas unverified. Restricted vocabulary.|
+|M7|WebKit 360px mobile fan flow, desktop score visibility, failure retry and reconnect.|Manual keyboard and screen-reader review and other engines outstanding.|
+|G1|Two Node processes, one writer and 25 subscribers per process.|Local network only.|
+|G2|Current innings score, boundaries and run rate via POST summary. Mock response checked.|Real model review pending.|
+
+## Execution notes
+Initial workspace empty. Created docs and contracts, compiled authentication, ran scoring tests, then API integration and UI build. Docker daemon unavailable. Used MongoDB 8.0.12 temporary replica set and local Redis. Docker Compose and GitHub Actions have not run here. Build emits dependency directive warnings. Playwright initially discovered Vitest files. Restricted discovery to browser.spec.ts. A later cycle fixture rewound seq and blocked browser simulation. Corrected the fixture and isolated browser data.
+
+Lint and production build passed. Local WebSocket timings in ms for 250 samples per run, measured before commit to client receipt.
+
+|Run|Median|p95|Maximum|
+|---|---:|---:|---:|
+|Initial|90|225|244|
+|Clean rerun|32|93|96|
+|Final isolated run|28|89|95|
+
+Final npm run verify exited 0 with 4 Vitest cases across 3 files, 3 WebKit cases and the two-instance load test. Vite logged ECONNRESET after browser cases closed. No ordering or latency check failed. docker compose config --quiet passed syntax validation.
+
+## Next
+Provide GEMINI_API_KEY locally, verify the configured model and review moderation, commentary, Q&A and highlights. Start Compose with Docker running, exercise seed and simulate, then check restart and slow connections under sustained load. No paid infrastructure or bonus features were added.
+
+## Docker follow-up
+Started Docker Desktop. The first pull timed out, then docker compose up -d --wait succeeded. MongoDB reported rs0 with a writable primary and Redis returned PONG. Created a local ignored .env with a random JWT secret. Gemini remains unconfigured.
+
+## Gemini migration
+Switched the backend and environment templates from Groq to Gemini 3.1 Flash-Lite. Lint, production build and five Vitest cases passed. Gemini HTTP responses were simulated. A live check requires GEMINI_API_KEY and an API restart. The earlier WebKit and load measurements predate this provider change.
+
+## Live Gemini check
+Google returned HTTP 200 and STOP for a short test prompt. The running API persisted commentary for deliveries 219–221. Several earlier deliveries lacked commentary. The cause is unconfirmed. Live chat moderation, Q&A and summaries still need separate verification.
+
+## Commentary quota fix
+Confirmed HTTP 429 from Gemini with a 15 requests/minute project quota for this model. A separate diagnostic timed out after 12s. The previous loop could issue 30 calls/minute. Batches of three bring this to about ten. First and second deliveries wait for the third before enrichment. The browser displays a score-derived line immediately. Skipped batches stay score-only. Added timeout and quota diagnostics, plus provider cooldown. Lint, build and six Vitest cases passed.
+After the retry interval, observed six real Gemini commentary events for seq 328–333 on the live WebSocket. All six matched the saved REST history.
+
+## Session persistence
+Zustand now restores the login from same-tab sessionStorage until JWT expiry, logout or an authenticated 401. Build, lint and six Vitest cases passed. The second Vite development server was blocked by the active project lock. All four WebKit tests passed against the production preview with isolated services, including signup and login refresh, protected requests after reload, logout persistence and rejected token cleanup.
+
+## Ask the Match wording
+Added singular and numeric boundary aliases and common question forms. Verified “How many six?” against seven sixes in cycle 2, innings 2. The verified report is returned directly if Gemini is unavailable. Six Vitest cases, lint and build passed.
+
+## Completion baseline
+Existing implementation on isolated ports. Lint and build passed, 6 Vitest and 4 WebKit cases passed. Two local API instances, 50 clients, 250 measurements, 23 ms median, 27 ms p95 and 35 ms maximum. Verified ignore rules and scanned prospective files for local secrets.

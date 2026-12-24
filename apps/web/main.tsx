@@ -1,0 +1,330 @@
+import { createRoot } from "react-dom/client";
+import { useState, type FormEvent } from "react";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
+import { buckets, current, scoreLine, type Score } from "../../packages/shared";
+import { api, base, live, session, useStream } from "./live";
+import "./style.css";
+function Account() {
+  const { name } = session();
+  const [mode, set] = useState(""),
+    [error, fail] = useState("");
+  async function login(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    try {
+      const r = await api(
+        "/auth/" + mode,
+        Object.fromEntries(new FormData(e.currentTarget)),
+      );
+      session.setState({ name: r.user.name, token: r.token });
+      set("");
+      fail("");
+    } catch (e) {
+      fail(String(e));
+    }
+  }
+  return name ? (
+    <button onClick={() => session.setState({ token: "", name: "" })}>
+      {name} · Sign out
+    </button>
+  ) : (
+    <>
+      <button onClick={() => set("login")}>Sign in</button>
+      {mode && (
+        <div className="fixed inset-0 bg-black/80 grid place-items-center z-10">
+          <form className="grid gap-4 card w-80 max-w-full" onSubmit={login}>
+            <button type="button" onClick={() => set("")}>
+              Close
+            </button>
+            <h2>{mode === "login" ? "Welcome back" : "Join Krikbuzz"}</h2>
+            {mode === "signup" && (
+              <input
+                name="name"
+                aria-label="Name"
+                placeholder="Name"
+                required
+              />
+            )}
+            <input
+              name="email"
+              aria-label="Email"
+              type="email"
+              placeholder="Email"
+              required
+            />
+            <input
+              name="password"
+              aria-label="Password"
+              type="password"
+              placeholder="Password · 8+ characters"
+              minLength={8}
+              required
+            />
+            <button className="primary">Continue</button>
+            <button
+              type="button"
+              onClick={() => set(mode === "login" ? "signup" : "login")}
+            >
+              {mode === "login" ? "Create account" : "Use existing account"}
+            </button>
+            <p role="alert">{error}</p>
+          </form>
+        </div>
+      )}
+    </>
+  );
+}
+function Panel({ ask = false }) {
+  const [result, set] = useState("");
+  const chat = useQuery<{ _id: string; name: string; text: string }[]>({
+    queryKey: ["panel", "chat"],
+    queryFn: () => api(base + "chat"),
+    enabled: !ask,
+  });
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const summary = (e.nativeEvent as SubmitEvent).submitter?.id === "summary";
+    set("Sending…");
+    try {
+      const r = await api(
+        base + (summary ? "summary" : ask ? "ask" : "chat"),
+        Object.fromEntries(new FormData(form)),
+      );
+      set(r.answer || "");
+      form.reset();
+    } catch (e) {
+      set(String(e));
+    }
+  }
+  return (
+    <section id={ask ? "ask" : "chat"}>
+      <h2>{ask ? "✦ Ask the Match" : "Fan chat"}</h2>
+      {!ask && (
+        <div className="max-h-56 overflow-auto">
+          {chat.isError
+            ? "Chat unavailable"
+            : chat.isPending
+              ? "Loading…"
+              : chat.data.length
+                ? [...chat.data].reverse().map((m) => (
+                    <p key={m._id}>
+                      <strong>{m.name}</strong> {m.text}
+                    </p>
+                  ))
+                : "Start the conversation"}
+        </div>
+      )}
+      <form onSubmit={submit}>
+        <div className="flex gap-2 my-3">
+          <input
+            required
+            aria-label={ask ? "Question" : "Message"}
+            name={ask ? "question" : "text"}
+            placeholder={ask ? "How many sixes?" : "Write a message…"}
+          />
+          <button>{ask ? "Ask" : "Send"}</button>
+        </div>
+        {ask && (
+          <button id="summary" formNoValidate>
+            Innings highlights
+          </button>
+        )}
+      </form>
+      <p role="status">{result}</p>
+    </section>
+  );
+}
+function Predict({ score }: { score: Score }) {
+  const { cycle, innings, legal } = current(score),
+    over = Math.floor(legal / 6) + 2;
+  const [result, set] = useState("");
+  async function submit(bucket: string) {
+    try {
+      await api(base + "predictions", { cycle, innings, over, bucket });
+      set("Locked in · " + bucket);
+    } catch (e) {
+      set(String(e));
+    }
+  }
+  return (
+    <section id="predict">
+      <h2>Predict the over</h2>
+      {over > 20 ? (
+        "Predictions closed"
+      ) : (
+        <>
+          <p>Over {over} · Locks on the first delivery</p>
+          <div className="flex gap-2 my-3">
+            {buckets.map((b) => (
+              <button
+                disabled={result.startsWith("Locked")}
+                className="flex-1"
+                key={b}
+                onClick={() => submit(b)}
+              >
+                {b}
+              </button>
+            ))}
+          </div>
+          <small>Exact +10 · Adjacent +3</small>
+        </>
+      )}
+      <p role="status">{result}</p>
+    </section>
+  );
+}
+function App() {
+  const { balls, status } = live(),
+    { name } = session();
+  const match = useQuery<{ score: Score }[]>({
+    queryKey: ["match"],
+    queryFn: () => api("/matches"),
+    refetchOnWindowFocus: false,
+  });
+  const board = useQuery<{ name: string; points: number; _id: string }[]>({
+    queryKey: ["panel", "leaderboard"],
+    queryFn: () => api(base + "leaderboard"),
+  });
+  const snapshot = match.data?.[0].score;
+  useStream(snapshot);
+  const s =
+    snapshot && (!balls.length || snapshot.seq > balls[0].seq)
+      ? snapshot
+      : balls[0]?.score;
+  const teams =
+    s?.innings === 2 ? ["Australia", "India"] : ["India", "Australia"];
+  return (
+    <main className="max-w-7xl mx-auto p-3 sm:p-6">
+      <header className="flex items-center gap-3 mb-6">
+        <b className="mr-auto text-xl italic">
+          Krikbuzz<span> Live</span>
+        </b>
+        <small role="status">{status}</small>
+        <Account />
+      </header>
+      {!s ? (
+        match.isError ? (
+          <button onClick={() => match.refetch()}>
+            Match unavailable · Retry
+          </button>
+        ) : (
+          "Loading match…"
+        )
+      ) : (
+        <>
+          <section className="hero">
+            <div className="flex justify-between">
+              <strong>● LIVE　 /　 T20 SIMULATION</strong>
+              <small>
+                Match {s.cycle} · Innings {s.innings}
+              </small>
+            </div>
+            <h1>
+              {teams[0]} <small>vs {teams[1]}</small>
+            </h1>
+            <div className="flex flex-wrap items-end gap-x-6">
+              <b className="score">
+                {s.runs}/{s.wickets}
+              </b>
+              <div>
+                OVERS
+                <br />
+                <b>{s.overs}</b>
+              </div>
+              <div>
+                RUN RATE
+                <br />
+                <b>{s.rate.toFixed(2)}</b>
+              </div>
+              {!!s.target && (
+                <div>
+                  {" "}
+                  TARGET
+                  <br />
+                  <b>{s.target}</b>
+                </div>
+              )}
+            </div>
+            <div className="flex gap-2 mt-5 items-center flex-wrap">
+              <small>Last six</small>
+              {balls
+                .filter(
+                  (b) =>
+                    b.score.cycle === s.cycle && b.score.innings === s.innings,
+                )
+                .slice(0, 6)
+                .reverse()
+                .map((b) => (
+                  <i key={b.seq} data-play={b.outcome}>
+                    {b.outcome}
+                  </i>
+                ))}
+            </div>
+          </section>
+          <nav className="flex flex-wrap justify-around py-3 lg:hidden">
+            {["feed", "predict", "leaders", "chat", "ask"].map((id) => (
+              <a key={id} href={"#" + id}>
+                {id}
+              </a>
+            ))}
+          </nav>
+          <div className="grid lg:grid-cols-[1.45fr_1fr_1fr] gap-4 items-start lg:mt-4">
+            <section id="feed">
+              <h2>Ball by ball</h2>
+              <div className="overflow-y-auto max-h-[60vh]">
+                {!balls.length && "Waiting for deliveries…"}
+                {balls.map((b) => (
+                  <article key={b.seq}>
+                    <small>{b.score.overs}</small>
+                    <i data-play={b.outcome}>{b.outcome}</i>
+                    <div>
+                      {b.commentary || scoreLine(b)}
+                      <br />
+                      <small>
+                        {b.commentary ? "✦ AI commentary" : "Live score"}
+                      </small>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+            <div className="grid gap-4">
+              <Predict
+                key={[name, s.cycle, s.innings, Math.floor(s.legal / 6)].join()}
+                score={s}
+              />
+              <section id="leaders">
+                <h2>Leaderboard</h2>
+                {board.isError
+                  ? "Unavailable"
+                  : board.isPending
+                    ? "Loading…"
+                    : board.data.length
+                      ? board.data.map((r, i) => (
+                          <article key={r._id}>
+                            {i + 1}　{r.name}
+                            <strong className="ml-auto">{r.points} pts</strong>
+                          </article>
+                        ))
+                      : "Points appear after an over settles"}
+              </section>
+            </div>
+            <div className="grid gap-4">
+              <Panel ask />
+              <Panel />
+            </div>
+          </div>
+        </>
+      )}
+    </main>
+  );
+}
+createRoot(document.getElementById("root")!).render(
+  <QueryClientProvider client={new QueryClient()}>
+    <App />
+  </QueryClientProvider>,
+);
