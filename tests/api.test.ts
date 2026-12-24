@@ -90,6 +90,12 @@ test("match integration", async () => {
     await publish((await tick("1"))!);
   }
   for (let i = 0; i < 11; i++) await one();
+  const stored = await Balls.findOne({ seq: 12 }).orFail();
+  expect(stored.players?.batter).toBeTruthy();
+  expect(
+    stored.score.card!.batting.reduce((sum, b) => sum + b.runs, 0) +
+      stored.score.card!.extras,
+  ).toBe(stored.score.runs);
   const second = open(1);
   await one();
   await publish({ type: "ball" });

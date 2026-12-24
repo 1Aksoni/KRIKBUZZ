@@ -10,3 +10,5 @@ MongoDB replica set required. See apps/api/store.ts and auth.ts.
 |Chat|name and approved text|default _id|
 
 All records belong to demo. Adding matches requires scoping the indexes and Redis channel by match. No TTL. Leaderboard sums all settled cycles.
+
+Ball now also stores batRuns, extras and players (batter, nonStriker, bowler, credited). Each score embeds a bounded card for the current innings. Legacy snapshots are readable without a card. No backfill of unknown players.

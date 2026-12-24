@@ -1,3 +1,4 @@
+import { lineup, record, type Card } from "./players";
 export const buckets = ["0-5", "6-10", "11+"] as const;
 export const outcomes = [
   "0",
@@ -24,6 +25,7 @@ export function initial(seq = 0, cycle = 1, innings = 1, target = 0) {
     overs: "0.0",
     rate: 0,
     ended: false,
+    card: lineup(innings) as Card | undefined,
   };
 }
 export type Score = ReturnType<typeof initial>;
@@ -37,7 +39,11 @@ export function current(s: Score) {
 export function delivery(prev: Score, outcome: Outcome) {
   const s = { ...current(prev) };
   const extra = outcome === "Wd" || outcome === "Nb";
-  const runs = extra ? 1 : Number(outcome) || 0;
+  const batRuns = Number(outcome) || 0;
+  const extras = extra ? 1 : 0;
+  const runs = batRuns + extras;
+  // Missing legacy scorecards stay unknown until a new innings.
+  if (s.card) s.card = structuredClone(s.card);
   const over = Math.floor(s.legal / 6) + 1;
   s.seq++;
   s.runs += runs;
@@ -56,6 +62,11 @@ export function delivery(prev: Score, outcome: Outcome) {
     seq: s.seq,
     score: s,
     outcome,
+    batRuns,
+    extras,
+    players: s.card
+      ? record(s.card, outcome, batRuns, extras, complete, s.ended)
+      : undefined,
     over,
     total,
     complete,

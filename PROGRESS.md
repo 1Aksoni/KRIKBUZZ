@@ -49,3 +49,5 @@ Added singular and numeric boundary aliases and common question forms. Verified 
 
 ## Completion baseline
 Existing implementation on isolated ports. Lint and build passed, 6 Vitest and 4 WebKit cases passed. Two local API instances, 50 clients, 250 measurements, 23 ms median, 27 ms p95 and 35 ms maximum. Verified ignore rules and scanned prospective files for local secrets.
+
+Player scoring and expandable scorecard added. Seven Vitest cases and type checking passed. Legacy records preserved.

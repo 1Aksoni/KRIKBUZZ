@@ -32,3 +32,31 @@ test("wide after over, chase, persistence round trip", () => {
   });
   expect(delivery({ ...start.score, runs: 120 }, "Nb").score.ended).toBe(true);
 });
+test("player attribution, free hit, replacement, rotation and boundaries", () => {
+  const first = initial();
+  let s = first;
+  for (const o of ["Nb", "Wd", "W", "1", "6", "4", "0", "W"] as const)
+    s = delivery(s, o).score;
+  expect(first.card!.extras).toBe(0);
+  expect(s.card).toMatchObject({
+    extras: 2,
+    striker: 2,
+    partner: 3,
+    bowler: 1,
+  });
+  expect(s.card!.bowling[0]).toMatchObject({ runs: 13, legal: 6, wickets: 1 });
+  expect(s.card!.batting[0]).toMatchObject({ out: true, balls: 2, runs: 0 });
+  expect(s.card!.batting[1]).toMatchObject({
+    runs: 10,
+    fours: 1,
+    sixes: 1,
+    balls: 4,
+  });
+  const chase = delivery({ ...s, ended: true }, "1");
+  expect(chase.players?.batter).toBe("Max Gray");
+  expect(chase.score.card!.striker).toBe(1);
+  const reset = delivery({ ...chase.score, ended: true }, "4");
+  expect(reset.score.card!.batting[0].runs).toBe(4);
+  expect(reset.score.cycle).toBe(2);
+  expect(delivery({ ...s, card: undefined }, "6").players).toBeUndefined();
+});

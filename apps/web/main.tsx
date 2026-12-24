@@ -249,6 +249,45 @@ function App() {
                 </div>
               )}
             </div>
+            {s.card && (
+              <details className="mt-4">
+                <summary className="cursor-pointer">
+                  {s.card.batting[s.card.striker].name} ·{" "}
+                  {s.card.batting[s.card.striker].runs} (
+                  {s.card.batting[s.card.striker].balls}) · Scorecard
+                </summary>
+                <table className="w-full mt-2 text-left">
+                  <thead>
+                    <tr>
+                      {["Batter", "R", "B", "4s", "6s"].map((h) => (
+                        <th key={h}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {s.card.batting.map((b, i) => (
+                      <tr key={b.name}>
+                        <td>
+                          {b.name}
+                          {b.out ? " (out)" : i === s.card?.striker ? " *" : ""}
+                        </td>
+                        <td>{b.runs}</td>
+                        <td>{b.balls}</td>
+                        <td>{b.fours}</td>
+                        <td>{b.sixes}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p>Extras {s.card.extras} · Bowling wickets</p>
+                {s.card.bowling.map((b, i) => (
+                  <p key={b.name}>
+                    {b.name} {i === s.card?.bowler ? "*" : ""} · {b.wickets}/
+                    {b.runs} ({Math.floor(b.legal / 6)}.{b.legal % 6})
+                  </p>
+                ))}
+              </details>
+            )}
             <div className="flex gap-2 mt-5 items-center flex-wrap">
               <small>Last six</small>
               {balls
