@@ -147,3 +147,32 @@ test("service worker serves an offline public scorecard", async ({
   await page.goto(webUrl);
   await expect(page.locator(".score")).toBeVisible();
 });
+test("voice input waits for review and keeps keyboard editing", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    class Stub {
+      onresult!: (e: unknown) => void;
+      onend!: () => void;
+      start() {
+        setTimeout(() => {
+          this.onresult({
+            results: [[{ transcript: "Who is the top scorer?" }]],
+          });
+          this.onend();
+        }, 20);
+      }
+      abort() {
+        this.onend();
+      }
+    }
+    Object.defineProperty(window, "SpeechRecognition", { value: Stub });
+  });
+  await page.goto(webUrl);
+  await page.getByRole("button", { name: "Voice input" }).click();
+  const input = page.getByLabel("Question");
+  await expect(input).toHaveValue("Who is the top scorer?");
+  await expect(input).toBeFocused();
+  await input.fill("How many sixes?");
+  await expect(input).toHaveValue("How many sixes?");
+});

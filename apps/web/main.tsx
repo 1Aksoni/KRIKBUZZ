@@ -1,3 +1,4 @@
+import { Voice } from "./Voice";
 import { createRoot } from "react-dom/client";
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import {
@@ -135,6 +136,7 @@ function Account() {
 }
 function Panel({ ask = false }) {
   const [result, set] = useState("");
+  const input = useRef<HTMLInputElement>(null);
   const chat = useQuery<{ _id: string; name: string; text: string }[]>({
     queryKey: ["panel", "chat"],
     queryFn: () => api(base + "chat"),
@@ -178,6 +180,7 @@ function Panel({ ask = false }) {
         <div className="flex gap-2 my-3">
           <input
             required
+            ref={input}
             aria-label={ask ? "Question" : "Message"}
             name={ask ? "question" : "text"}
             placeholder={ask ? "How many sixes?" : "Write a message…"}
@@ -186,6 +189,16 @@ function Panel({ ask = false }) {
             {ask ? "Ask" : "Send"}
           </button>
         </div>
+        {ask && (
+          <Voice
+            onText={(text) => {
+              if (input.current) {
+                input.current.value = text;
+                input.current.focus();
+              }
+            }}
+          />
+        )}
         {ask && (
           <button id="summary" disabled={result === "Sending…"} formNoValidate>
             Innings highlights

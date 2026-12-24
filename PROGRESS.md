@@ -70,3 +70,5 @@ Internal production proxy passed. Caddy WSS 50 clients, 250 samples, median 37 m
 All 8 expected answers matched MongoDB at completed innings seq 1024. Four used Gemini choices and four used the verified fallback after timeouts. Run node --import tsx tests/answers.ts with credentials and a completed first innings.
 
 WebKit offline reload passed with 11 batter rows and successful return to live data. The service worker caches only offline static assets. Browser installation prompts are device-specific.
+
+Voice input passed a simulated browser SpeechRecognition result and keyboard editing test. Physical microphone capture and vendor availability are unverified.
