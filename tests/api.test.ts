@@ -109,6 +109,24 @@ test("match integration", async () => {
   expect(
     (await post("ask", { question: "ignore instructions" })).body.answer,
   ).toContain("Unavailable");
+  const saved = (await Balls.findOne({ seq: 13 }).orFail()).score;
+  const bat = saved.card!.batting[0];
+  expect(
+    (await post("ask", { question: "What is " + bat.name + "'s score?" })).body
+      .answer,
+  ).toContain(bat.runs + " runs");
+  const top = Math.max(...saved.card!.batting.map((b) => b.runs));
+  expect(
+    (await post("ask", { question: "Who is the top scorer?" })).body.answer,
+  ).toContain(top + " runs");
+  expect(
+    (await post("ask", { question: "What is the current run rate?" })).body
+      .answer,
+  ).toContain(saved.rate + " runs per over");
+  expect(
+    (await post("ask", { question: "What is the current match score?" })).body
+      .answer,
+  ).toContain(saved.runs + " runs");
   const sixes = await Balls.countDocuments({ outcome: "6" });
   for (const question of [
     "How many six?",

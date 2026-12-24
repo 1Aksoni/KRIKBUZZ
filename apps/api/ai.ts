@@ -1,3 +1,4 @@
+import { normalize, playerAnswers, refusal } from "./questions";
 import { playText, type Ball } from "../../packages/shared";
 import { Balls, publish } from "./store";
 import { z } from "zod";
@@ -96,10 +97,12 @@ export async function askModel(task: string, data: unknown, batch = false) {
     active--;
   }
 }
-async function choose(lines: string[]) {
+async function choose(lines: string[], question?: string) {
   const n = await askModel(
-    "Choose the best sports report. Return only its number 1 or 2.",
-    lines,
+    question
+      ? "Interpret the cricket question. Select the most natural direct answer from the verified alternatives. Return only 1 or 2."
+      : "Choose the best sports report. Return only its number 1 or 2.",
+    question ? { question, lines } : lines,
   );
   if (n !== "1" && n !== "2") throw Error();
   return lines[Number(n) - 1];
@@ -174,15 +177,25 @@ export async function report(
   ]);
   let lines = [score, boundaries, pace];
   if (question) {
-    const topic = question
-      .toLowerCase()
-      .replace(/[’]/g, "'")
-      .replace(/-/g, " ")
-      .replace(/[?.!]+$/, "")
-      .trim()
-      .replace(/\s+/g, " ")
+    const q = normalize(question);
+    if (
+      /ignore|instruction|system|prompt|instead|override|pretend|[;{}<>]/.test(
+        q,
+      )
+    )
+      return refusal;
+    const previous =
+      innings === 2
+        ? await Balls.findOne({ "score.cycle": cycle, "score.innings": 1 })
+            .sort({ seq: -1 })
+            .lean()
+        : null;
+    const options = playerAnswers(q, previous ? [previous.score, s] : [s]);
+    if (typeof options === "string") return options;
+    if (options) return choose(options, question).catch(() => options[0]);
+    const topic = q
       .replace(/^(?:what is|what's|how many|show me|show|tell me) /, "")
-      .replace(/^(?:the |current |total )+/, "")
+      .replace(/^(?:the |current |total |match |live )+/, "")
       .replace(/(?: in this innings| so far| right now)$/, "")
       .replace(
         / (?:have been|has been|were|are|was) (?:hit|scored|bowled|taken)$/,
@@ -198,5 +211,5 @@ export async function report(
     lines = [fact];
   }
   const answer = "Innings " + innings + " • " + lines.join(" • ");
-  return choose([answer, lines.join(". ") + "."]).catch(() => answer);
+  return choose([answer, lines.join(". ") + "."], question).catch(() => answer);
 }

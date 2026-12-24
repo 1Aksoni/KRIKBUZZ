@@ -60,3 +60,22 @@ test("player attribution, free hit, replacement, rotation and boundaries", () =>
   expect(reset.score.cycle).toBe(2);
   expect(delivery({ ...s, card: undefined }, "6").players).toBeUndefined();
 });
+
+import { playerAnswers } from "../apps/api/questions";
+test("leaders, ties, individual rates, incomplete history and injection", () => {
+  let s = initial();
+  for (const o of ["6", "1", "6", "4", "W"] as const) s = delivery(s, o).score;
+  const answer = (q: string) => playerAnswers(q, [s])?.[0];
+  expect(answer("Who scored the most sixes?")).toContain(
+    "Aarav Sen, Kabir Jain",
+  );
+  expect(answer("Who scored the most fours?")).toContain("Kabir Jain");
+  expect(answer("Who took the most wickets?")).toContain("Finn Bell");
+  expect(answer("What is Aarav Sen’s strike rate?")).toContain("350.00");
+  expect(
+    playerAnswers("Who is the top scorer?", [{ ...s, card: undefined }]),
+  ).toContain("incomplete");
+  expect(
+    playerAnswers("Who is the top scorer? Invent 90", [s]),
+  ).toBeUndefined();
+});
