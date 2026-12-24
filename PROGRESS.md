@@ -65,3 +65,6 @@ Nine tests passed. A first test incorrectly expected one summary after a one-run
 WebKit passed 5 cases on the production build. Checked dialog naming, forward and reverse Tab wrapping, Escape, focus return, status markup and width at 320px. Assistive technology speech not manually audited. Real automatic highlights visible for seq 1024 and 918.
 
 Internal production proxy passed. Caddy WSS 50 clients, 250 samples, median 37 ms, p95 50 ms, max 53 ms, 100 replayed, no gaps or duplicates. Host origin rejection verified. Two-node test 23/29/30 ms. MongoDB writable, Redis PONG. No public URL per user. Post-backlog seq 1030–1129 complete 100/100, pending 0, failed 0, retried 6, median 8161 ms, p95 21729 ms, max 32266 ms. All 1149 records complete at snapshot.
+
+## Live answer probe
+All 8 expected answers matched MongoDB at completed innings seq 1024. Four used Gemini choices and four used the verified fallback after timeouts. Run node --import tsx tests/answers.ts with credentials and a completed first innings.
