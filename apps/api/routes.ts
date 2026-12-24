@@ -12,7 +12,7 @@ import {
   state,
   tick,
 } from "./store";
-import { askModel, comment, report } from "./ai";
+import { askModel, report } from "./ai";
 import { buckets, current } from "../../packages/shared";
 const base = "/api/matches/demo";
 export async function advance() {
@@ -36,20 +36,6 @@ export async function advance() {
   const ball = await tick(choices[Math.floor(Math.random() * choices.length)]);
   if (ball) {
     await publish(ball);
-    void comment(ball).catch((error: unknown) =>
-      console.warn(
-        "Commentary batch ending at",
-        ball.seq,
-        error instanceof Error
-          ? error.name === "TimeoutError"
-            ? "Gemini timed out after 10s"
-            : error.message.startsWith("Gemini") ||
-                error.message === "AI offline"
-              ? error.message
-              : error.name
-          : "unknown error",
-      ),
-    );
     if (ball.complete)
       await publish({ type: "leaderboard", rows: await board() });
   }

@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 import { createServer } from "node:http";
 import WebSocket from "ws";
 import { once } from "node:events";
-import { comment } from "../apps/api/ai";
+import { processBatch } from "../apps/api/jobs";
 import { app, advance } from "../apps/api/routes";
 import { register } from "../apps/api/auth";
 import { hub, slow } from "../apps/api/hub";
@@ -146,7 +146,8 @@ test("match integration", async () => {
     vi.unstubAllEnvs();
   }
   expect((await post("summary")).body.answer).toContain("fours");
-  await comment(await Balls.findOne({ seq: 3 }).orFail().lean());
+  await Promise.all([processBatch(true), processBatch(true)]);
+  expect(await Balls.countDocuments({ attempts: { $gt: 1 } })).toBe(0);
   const batch = await Balls.find({ seq: { $lte: 3 } })
     .sort({ seq: 1 })
     .lean();
@@ -194,17 +195,30 @@ test("match integration", async () => {
   });
   vi.stubGlobal("fetch", () => delayed);
   try {
+    const stalled = processBatch(true);
     const start = Date.now();
     const next = await advance();
     expect(next?.seq).toBe(before.seq + 2);
     expect(Date.now() - start).toBeLessThan(1000);
     finish();
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await stalled;
+    expect(
+      await Balls.countDocuments({ commentaryStatus: "retry" }),
+    ).toBeGreaterThan(0);
     expect((await Balls.findOne({ seq: next!.seq }))?.commentary).toBe("");
   } finally {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   }
+  await Balls.updateMany({ commentaryStatus: "retry" }, { dueAt: 0 });
+  await Balls.updateOne(
+    { seq: 15 },
+    { commentaryStatus: "processing", dueAt: Date.now() - 1, lease: "expired" },
+  );
+  await mongoose.disconnect();
+  await connect();
+  await processBatch(true);
+  expect(await Balls.countDocuments({ commentaryStatus: "complete" })).toBe(15);
   const nextScore = (await state()).score;
   await State.updateOne(
     { key: "demo" },

@@ -53,3 +53,5 @@ Existing implementation on isolated ports. Lint and build passed, 6 Vitest and 4
 Player scoring and expandable scorecard added. Seven Vitest cases and type checking passed. Legacy records preserved.
 
 Player and team Q&A added. Eight tests passed including database comparisons. Names and questions are intentionally limited to supported roster and stat forms.
+
+Durable worker and coverage probe added. Eight tests passed including recovery, conditional claims and cooldown. Monitoring the live sample starting at delivery 862.

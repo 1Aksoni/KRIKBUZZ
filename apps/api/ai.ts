@@ -1,19 +1,24 @@
 import { normalize, playerAnswers, refusal } from "./questions";
 import { playText, type Ball } from "../../packages/shared";
-import { Balls, publish } from "./store";
+import { Balls } from "./store";
 import { z } from "zod";
 let active = 0;
 let resumeCommentary = 0;
+export const cooldown = () => Math.max(0, resumeCommentary - Date.now());
 const selection = z
   .array(z.array(z.int().min(0).max(3)).min(1).max(2))
-  .length(3);
+  .min(1)
+  .max(12);
 
 export async function askModel(task: string, data: unknown, batch = false) {
   if (active >= 8) throw Error("busy");
   active++;
   try {
     if (process.env.NODE_ENV === "test" && process.env.AI_PROVIDER === "mock") {
-      if (batch) return "[[0],[1,2],[0,3]]";
+      if (batch)
+        return JSON.stringify(
+          (data as unknown[]).map((_, i) => [[0], [1, 2], [0, 3]][i % 3]),
+        );
       if (data === "failure") throw Error();
       return data === "abuse"
         ? "BLOCK"
@@ -24,6 +29,7 @@ export async function askModel(task: string, data: unknown, batch = false) {
     const key = process.env.GEMINI_API_KEY;
     if (process.env.AI_PROVIDER !== "gemini" || !key) throw Error("AI offline");
     const model = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
+    const size = Array.isArray(data) ? data.length : 1;
     const r = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/" +
         encodeURIComponent(model) +
@@ -50,8 +56,8 @@ export async function askModel(task: string, data: unknown, batch = false) {
                   responseMimeType: "application/json",
                   responseSchema: {
                     type: "ARRAY",
-                    minItems: 3,
-                    maxItems: 3,
+                    minItems: size,
+                    maxItems: size,
                     items: {
                       type: "ARRAY",
                       minItems: 1,
@@ -70,7 +76,10 @@ export async function askModel(task: string, data: unknown, batch = false) {
       const delay = body?.error?.details?.find(
         (d: { retryDelay?: string }) => d.retryDelay,
       )?.retryDelay;
-      const seconds = Math.max(6, parseFloat(delay) || 60);
+      const seconds = Math.max(
+        6,
+        parseFloat(delay) || Number(r.headers.get("Retry-After")) || 60,
+      );
       resumeCommentary = Date.now() + seconds * 1000;
       throw Error(
         "Gemini HTTP 429 quota exceeded. Pausing commentary for " +
@@ -107,13 +116,7 @@ async function choose(lines: string[], question?: string) {
   if (n !== "1" && n !== "2") throw Error();
   return lines[Number(n) - 1];
 }
-// Sequence-aligned batches work even if different API instances win successive ticks.
-export async function comment(b: Ball) {
-  if (b.seq % 3 !== 0 || Date.now() < resumeCommentary) return;
-  const balls = await Balls.find({ seq: { $gt: b.seq - 3, $lte: b.seq } })
-    .sort({ seq: 1 })
-    .lean();
-  if (balls.length !== 3) throw Error("Incomplete ball history");
+export async function compose(balls: Ball[]) {
   const rows = balls.map(({ score, total, over, outcome }) => ({
     play: playText(outcome),
     details: [
@@ -124,21 +127,17 @@ export async function comment(b: Ball) {
     ],
   }));
   const raw = await askModel(
-    "Compose cricket commentary for each of three deliveries in order. Each line starts with play. Select one or two distinct details that best describe that play. Return only their zero-based indices per delivery as a nested JSON array, e.g. [[0],[2,3],[0,1]].",
+    "Compose cricket commentary for each input delivery in order. Each line starts with play. Select one or two distinct details that best describe that play. Return only their zero-based indices per delivery as a nested JSON array, one inner list per delivery.",
     rows,
     true,
   );
   const indices = selection.parse(JSON.parse(raw));
-  await Promise.all(
-    balls.map(async ({ seq }, i) => {
-      const { play, details } = rows[i];
-      const commentary =
-        play +
-        " — " +
-        [...new Set(indices[i])].map((j) => details[j]).join(" · ");
-      await Balls.updateOne({ seq }, { commentary });
-      await publish({ type: "commentary", seq, commentary });
-    }),
+  if (indices.length !== balls.length) throw Error("Wrong batch size");
+  return rows.map(
+    ({ play, details }, i) =>
+      play +
+      " — " +
+      [...new Set(indices[i])].map((j) => details[j]).join(" · "),
   );
 }
 export async function report(

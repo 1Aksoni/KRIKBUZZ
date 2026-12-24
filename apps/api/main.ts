@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { app, advance } from "./routes";
 import { register } from "./auth";
 import { connect } from "./store";
+import { startJobs } from "./jobs";
 import { hub } from "./hub";
 await connect();
 if (process.argv.includes("--seed")) {
@@ -20,6 +21,7 @@ const server = createServer(app);
 await hub(server);
 server.listen(Number(process.env.PORT || 4000));
 if (process.env.WRITER !== "off") {
+  startJobs();
   const loop = async () => {
     try {
       await advance();

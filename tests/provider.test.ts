@@ -83,9 +83,8 @@ test("reports rate limiting and skips the next batch during cooldown", async () 
     await expect(askModel("Compose", [], true)).rejects.toThrow(
       "429 quota exceeded. Pausing commentary for 19s",
     );
-    const { comment } = await import("../apps/api/ai");
-    const { delivery, initial } = await import("../packages/shared");
-    await comment(delivery(initial(2), "6"));
+    const { cooldown } = await import("../apps/api/ai");
+    expect(cooldown()).toBeGreaterThan(17000);
     expect(send).toHaveBeenCalledTimes(1);
   } finally {
     vi.unstubAllGlobals();

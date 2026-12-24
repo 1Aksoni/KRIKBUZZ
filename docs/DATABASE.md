@@ -12,3 +12,5 @@ MongoDB replica set required. See apps/api/store.ts and auth.ts.
 All records belong to demo. Adding matches requires scoping the indexes and Redis channel by match. No TTL. Leaderboard sums all settled cycles.
 
 Ball now also stores batRuns, extras and players (batter, nonStriker, bowler, credited). Each score embeds a bounded card for the current innings. Legacy snapshots are readable without a card. No backfill of unknown players.
+
+Ball.commentaryStatus transitions pending → processing → complete or retry. dueAt is the retry or lease deadline in epoch ms. attempts counts claims, commentaryAt timestamps new completions. The worker infers legacy completion from existing commentary and queues empty records without changing player facts. An index covers status, dueAt and seq.

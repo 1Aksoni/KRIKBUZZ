@@ -23,7 +23,19 @@ export const State = model<{
     revision: Number,
   }),
 );
-const schema = new Schema<Ball>({
+export type StoredBall = Ball & {
+  commentaryStatus: "pending" | "processing" | "retry" | "complete";
+  attempts: number;
+  dueAt: number;
+  lease?: string;
+  commentaryAt?: number;
+};
+const schema = new Schema<StoredBall>({
+  commentaryStatus: { type: String, default: "pending" },
+  attempts: { type: Number, default: 0 },
+  dueAt: { type: Number, default: 0 },
+  lease: { type: String, select: false },
+  commentaryAt: Number,
   seq: { type: Number, unique: true },
   score: Schema.Types.Mixed,
   outcome: String,
@@ -37,6 +49,7 @@ const schema = new Schema<Ball>({
   time: Number,
   commentary: String,
 });
+schema.index({ commentaryStatus: 1, dueAt: 1, seq: 1 });
 schema.index({ "score.cycle": 1, "score.innings": 1, seq: 1 });
 export const Balls = model("Ball", schema);
 const picks = new Schema({

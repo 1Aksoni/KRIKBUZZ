@@ -28,3 +28,6 @@ Read packages/shared/players.ts and tests/core.test.ts. Fictional XI lists swap 
 
 ## Questions about players
 Read apps/api/questions.ts and report in apps/api/ai.ts. Match leaders compare cards from this cycle, including the first innings during a chase. Named players can be looked up by full name or unique name component. Score and pace default to the current innings. Why use verified alternatives? Gemini interprets an allowed question and chooses a natural sentence, but its output can never supply a number or a database expression. Refuse ambiguous or incomplete data. tests/core.test.ts covers ties, rate, unsupported instructions and missing data. tests/api.test.ts compares HTTP answers with saved scores.
+
+## Repairing commentary
+In apps/api/jobs.ts, follow hydrate, processBatch and startJobs. A 45-second lease lets another writer recover interrupted jobs. A successful completion requires the same lease. A timed-out API request may still have consumed quota. Retry delay grows exponentially up to one hour, with provider retry instructions taking precedence. Why use the ball as the queue? There is no gap between inserting the ball and scheduling its job. Only completed lines get the AI label. A web client can always show a score line while waiting. See tests/api.test.ts for competing claims and reconnection, and tests/coverage.ts for measurement.
