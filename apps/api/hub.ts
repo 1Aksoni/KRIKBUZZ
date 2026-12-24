@@ -1,10 +1,16 @@
+import { allowedOrigin } from "./origin";
 import mongoose from "mongoose";
 import { WebSocketServer, WebSocket } from "ws";
 import type { Server } from "node:http";
 import { Balls, redis } from "./store";
 export const slow = (bytes: number) => bytes > 512 * 1024;
 export async function hub(server: Server) {
-  const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 1024 });
+  const wss = new WebSocketServer({
+    server,
+    path: "/ws",
+    maxPayload: 1024,
+    verifyClient: ({ req }: {req: import("node:http").IncomingMessage}) => allowedOrigin(req.headers.origin),
+  });
   const sub = redis.duplicate();
   const clients = new Map<WebSocket, () => void>();
   const pending = new Set<WebSocket>();

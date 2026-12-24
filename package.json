@@ -12,7 +12,8 @@
     "test": "bash tests/run.sh",
     "lint": "eslint apps packages tests",
     "e2e": "playwright test browser.spec.ts --browser webkit",
-    "verify": "bash tests/run.sh full"
+    "verify": "npm run build && bash tests/run.sh full",
+    "load": "tsx tests/load.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.9",

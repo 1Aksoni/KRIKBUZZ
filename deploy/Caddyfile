@@ -1,0 +1,16 @@
+{$SITE} {
+  root * {$WEB_ROOT:/srv/krikbuzz/apps/web/dist}
+  encode gzip
+  header {
+    X-Content-Type-Options nosniff
+    Referrer-Policy same-origin
+    Content-Security-Policy "default-src 'self'; connect-src 'self' wss://{$SITE}; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+  }
+  @backend path /api/* /ws
+  handle @backend {
+    reverse_proxy {$UPSTREAM:127.0.0.1:4000}
+  }
+  handle {
+    file_server
+  }
+}

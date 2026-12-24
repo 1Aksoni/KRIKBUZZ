@@ -1,3 +1,4 @@
+import { allowedOrigin } from "./origin";
 import express, { type RequestHandler } from "express";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
@@ -32,6 +33,13 @@ export async function register(body: unknown, admin = false) {
   });
 }
 export const app = express();
+app.disable("x-powered-by");
+app.use((req, res, next) => {
+  if (!allowedOrigin(req.headers.origin))
+    return res.status(403).json({ error: "Origin denied" });
+  if (req.path.startsWith("/api/auth/")) res.set("Cache-Control", "no-store");
+  next();
+});
 app.use(express.json({ limit: "8kb" }));
 app.get("/api/health", (_, res) => res.json({ status: "ok" }));
 for (const action of ["signup", "login"])
@@ -57,13 +65,17 @@ for (const action of ["signup", "login"])
     });
   });
 export const auth: RequestHandler = async (req, res, next) => {
+  let id: string | undefined;
   try {
     const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1] || "";
-    const id = (jwt.verify(token, secret) as jwt.JwtPayload).sub;
-    res.locals.user = await User.findById(id);
-    if (res.locals.user) return next();
+    id = (
+      jwt.verify(token, secret, { algorithms: ["HS256"] }) as jwt.JwtPayload
+    ).sub;
   } catch {
-    /* invalid token */
+    return res.status(401).json({ error: "Sign in required" });
   }
+  res.locals.user = await User.findById(id);
+  if (res.locals.user) return next();
+
   res.status(401).json({ error: "Sign in required" });
 };

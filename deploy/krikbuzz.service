@@ -1,0 +1,18 @@
+[Unit]
+Description=Krikbuzz Live API and simulator
+After=network-online.target
+
+[Service]
+Type=simple
+User=krikbuzz
+WorkingDirectory=/srv/krikbuzz
+EnvironmentFile=/etc/krikbuzz/api.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node --import tsx apps/api/main.ts
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
