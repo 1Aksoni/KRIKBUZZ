@@ -29,6 +29,9 @@ export type StoredBall = Ball & {
   dueAt: number;
   lease?: string;
   commentaryAt?: number;
+  summaryDue?: number;
+  summaryLease?: string;
+  highlights?: string[];
 };
 const schema = new Schema<StoredBall>({
   commentaryStatus: { type: String, default: "pending" },
@@ -36,6 +39,9 @@ const schema = new Schema<StoredBall>({
   dueAt: { type: Number, default: 0 },
   lease: { type: String, select: false },
   commentaryAt: Number,
+  summaryDue: Number,
+  summaryLease: { type: String, select: false },
+  highlights: { type: [String], default: undefined },
   seq: { type: Number, unique: true },
   score: Schema.Types.Mixed,
   outcome: String,
@@ -49,6 +55,8 @@ const schema = new Schema<StoredBall>({
   time: Number,
   commentary: String,
 });
+schema.index({ summaryDue: 1 }, { sparse: true });
+schema.index({ "score.ended": 1, seq: -1 });
 schema.index({ commentaryStatus: 1, dueAt: 1, seq: 1 });
 schema.index({ "score.cycle": 1, "score.innings": 1, seq: 1 });
 export const Balls = model("Ball", schema);
@@ -84,7 +92,10 @@ export async function tick(outcome: Outcome) {
     doc.score = ball.score;
     doc.due = ball.time + 2000;
     await doc.save({ session });
-    await new Balls(ball).save({ session });
+    await new Balls({
+      ...ball,
+      summaryDue: ball.score.ended ? 0 : undefined,
+    }).save({ session });
     await settle(ball, session);
     return ball;
   });

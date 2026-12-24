@@ -34,3 +34,6 @@ In apps/api/jobs.ts, follow hydrate, processBatch and startJobs. A 45-second lea
 
 ## First-over prediction
 Trace predictionTargets in packages/shared/index.ts. Opening the next innings before the current one ends preserves the delivery cadence. A submitted cycle is checked against the allowed targets, so even a next-cycle opener can be stored safely. At a legal-ball boundary overRuns distinguishes an unstarted over from an opening extra. Why restore via GET? The server has the authoritative pick even on refresh and across tabs. Pick in apps/web/main.tsx only requests the signed-in fan’s picks.
+
+## End of innings
+Read processSummary in apps/api/jobs.ts. The terminal ball has the final score and a unique seq. Setting summaryDue as part of its insert avoids losing work on restart. Workers claim by deadline, compute two grounded three-line recaps and let Gemini select the wording. Why attach the result to the last ball? A second worker cannot create a duplicate innings record. Historical innings can use team totals even when player identity is unknown. GET summaries survives subsequent innings. Tests include a zero-run innings followed by a one-run chase.

@@ -59,3 +59,5 @@ Durable worker and coverage probe added. Eight tests passed including recovery, 
 Real moderation isolated test passed sequentially. Benign 200, abuse 422, invalid key 503, one stored and broadcast message, five ball events. Six simultaneous attempts with invalid credentials produced five 503 and one 429. Parallel benign provider attempts timed out twice.
 
 Nine Vitest and four WebKit cases passed, including opening extras, concurrent first picks and refresh restoration. Vite logged socket resets after test teardown.
+
+Nine tests passed. A first test incorrectly expected one summary after a one-run chase completed a second innings. It now checks both transitions. Gemini delivered 100 of 100 lines for seq 862–961 with no pending or failed jobs. During historical recovery median 122693 ms, p95 230683 ms and maximum 237885 ms. Measuring a second window beginning at 1030.

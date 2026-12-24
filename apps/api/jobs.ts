@@ -1,10 +1,18 @@
 import mongoose from "mongoose";
 import { Balls, publish, redis } from "./store";
-import { compose, cooldown } from "./ai";
+import { askModel, compose, cooldown } from "./ai";
 
 // A lease is stored on the same document as the immutable delivery.
 // A late provider response cannot overwrite a subsequent owner's result.
 export async function hydrate() {
+  await Balls.updateMany(
+    {
+      "score.ended": true,
+      highlights: { $exists: false },
+      summaryDue: { $exists: false },
+    },
+    { $set: { summaryDue: 0 } },
+  );
   const missing = { commentaryStatus: { $exists: false } };
   await Balls.updateMany(
     { ...missing, commentary: { $type: "string", $ne: "" } },
@@ -104,7 +112,8 @@ export async function processBatch(force = false) {
 }
 export function startJobs() {
   if (!process.env.GEMINI_API_KEY && process.env.AI_PROVIDER !== "mock") return;
-  let initialized = false;
+  let initialized = false,
+    nextSummaryCheck = 0;
   async function run() {
     try {
       if (!initialized) {
@@ -112,10 +121,85 @@ export function startJobs() {
         initialized = true;
       }
       await processBatch();
+      if (Date.now() >= nextSummaryCheck) {
+        await processSummary();
+        nextSummaryCheck = Date.now() + 15000;
+      }
     } catch {
       console.warn("Commentary worker temporarily unavailable");
     }
     setTimeout(run, 1000);
   }
   void run();
+}
+
+// The unique closing delivery is also the durable summary job.
+export async function processSummary() {
+  if (cooldown()) return;
+  const summaryLease = crypto.randomUUID();
+  const last = await Balls.findOneAndUpdate(
+    { summaryDue: { $lte: Date.now() }, highlights: { $exists: false } },
+    { $set: { summaryLease, summaryDue: Date.now() + 45000 } },
+    { sort: { seq: -1 }, returnDocument: "after" },
+  ).lean();
+  if (!last) return;
+  const filter = { seq: last.seq, summaryLease };
+  try {
+    const s = last.score;
+    const history = await Balls.find({
+      "score.cycle": s.cycle,
+      "score.innings": s.innings,
+    })
+      .sort({ seq: 1 })
+      .select("outcome over total")
+      .lean();
+    const best = history.reduce((a, b) => (a.total >= b.total ? a : b));
+    const boundaries = history.filter(
+      (b) => b.outcome === "4" || b.outcome === "6",
+    ).length;
+    const fours = history.filter((b) => b.outcome === "4").length;
+    const choices = [
+      [
+        s.runs +
+          " runs for " +
+          s.wickets +
+          " wickets after " +
+          s.overs +
+          " overs.",
+        boundaries +
+          " boundaries including " +
+          (boundaries - fours) +
+          " sixes.",
+        "Over " + best.over + " yielded " + best.total + " runs.",
+      ],
+      [
+        "Final score " +
+          s.runs +
+          "/" +
+          s.wickets +
+          " at " +
+          s.rate +
+          " runs per over.",
+        fours + " fours and " + (boundaries - fours) + " sixes.",
+        "Highest over total was " + best.total + " in over " + best.over + ".",
+      ],
+    ];
+    const result = await askModel(
+      "Choose the better three-highlight innings recap. Reply only 1 or 2.",
+      choices,
+    );
+    if (result !== "1" && result !== "2") throw Error("Invalid summary");
+    const highlights = choices[Number(result) - 1];
+    const saved = await Balls.updateOne(filter, {
+      $set: { highlights },
+      $unset: { summaryDue: 1, summaryLease: 1 },
+    });
+    if (saved.modifiedCount)
+      await publish({ type: "summaries", seq: last.seq });
+  } catch {
+    await Balls.updateOne(filter, {
+      $set: { summaryDue: Date.now() + Math.max(60000, cooldown()) },
+      $unset: { summaryLease: 1 },
+    });
+  }
 }

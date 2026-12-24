@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 import { createServer } from "node:http";
 import WebSocket from "ws";
 import { once } from "node:events";
-import { processBatch } from "../apps/api/jobs";
+import { processBatch, processSummary } from "../apps/api/jobs";
 import { app, advance } from "../apps/api/routes";
 import { register } from "../apps/api/auth";
 import { hub, slow } from "../apps/api/hub";
@@ -253,6 +253,30 @@ test("match integration", async () => {
   await post("predictions", { ...opening, cycle: 2 }).expect(200);
   await post("predictions", { ...pick, cycle: 1 }).expect(409);
   await post("predictions", { ...pick, cycle: 2 }).expect(200);
+  for (let i = 0; i < 10; i++)
+    await State.updateOne({ key: "demo" }, { due: 0 }).then(() => tick("W"));
+  const finalBall = await Balls.findOne({ "score.ended": true }).orFail();
+  expect(finalBall.summaryDue).toBe(0);
+  await State.updateOne({ key: "demo" }, { due: 0 });
+  await tick("0");
+  await Promise.all([processSummary(), processSummary()]);
+  const summaries = async () =>
+    (await api.get(path + "summaries?cycle=2").expect(200)).body.summaries;
+  const results = await summaries();
+  expect(results).toHaveLength(1);
+  expect(results[0]).toMatchObject({
+    cycle: 2,
+    innings: 1,
+    seq: finalBall.seq,
+  });
+  expect(results[0].highlights).toHaveLength(3);
+  await processSummary();
+  expect(await summaries()).toEqual(results);
+  await State.updateOne({ key: "demo" }, { due: 0 });
+  await tick("1");
+  await processSummary();
+  expect(await summaries()).toHaveLength(2);
+  expect((await summaries())[1]).toEqual(results[0]);
   redis.disconnect();
   await mongoose.disconnect();
 }, 30000);

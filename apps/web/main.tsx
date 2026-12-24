@@ -219,6 +219,45 @@ function Predict({ score }: { score: Score }) {
     </section>
   );
 }
+function Finished() {
+  const history = useQuery<{
+    summaries: {
+      seq: number;
+      cycle: number;
+      innings: number;
+      highlights: string[];
+    }[];
+  }>({
+    queryKey: ["panel", "summaries"],
+    queryFn: () => api(base + "summaries"),
+    refetchInterval: 60000,
+  });
+  return (
+    <section>
+      <h2>Completed innings</h2>
+      {history.isPending ? (
+        "Loading…"
+      ) : history.isError ? (
+        <button onClick={() => history.refetch()}>Retry highlights</button>
+      ) : !history.data.summaries.length ? (
+        "Highlights appear after an innings ends."
+      ) : (
+        history.data.summaries.map((h) => (
+          <details key={h.seq}>
+            <summary className="cursor-pointer py-2">
+              Match {h.cycle} · Innings {h.innings}
+            </summary>
+            <ol className="list-decimal pl-5">
+              {h.highlights.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ol>
+          </details>
+        ))
+      )}
+    </section>
+  );
+}
 function App() {
   const { balls, status } = live();
   const match = useQuery<{ score: Score }[]>({
@@ -393,6 +432,7 @@ function App() {
             <div className="grid gap-4">
               <Panel ask />
               <Panel />
+              <Finished />
             </div>
           </div>
         </>

@@ -176,3 +176,5 @@ Only demo is defined. Signup and login, health, match reads, chat history, leade
 - Additional socket events are {type:"commentary",seq,commentary}, {type:"chat",message} and {type:"leaderboard",rows}. Only balls replay. Re-read chat and leaderboard on reconnect. Replayed balls include any saved commentary.
 
 GET /api/matches/demo/predictions uses Bearer auth and returns {picks:[{cycle,innings,over,bucket}]} for that user from the current cycle onward. POST still accepts the original body. Send optional cycle to reject stale submissions. The upcoming first over opens during the prior innings at 18 overs, eight wickets, or 18 runs left to chase. A fresh database allows 2.5 seconds before the first delivery. A wide or no-ball also closes the window. Between overs, both the imminent unstarted over and the next over may be open.
+
+GET /api/matches/demo/summaries?cycle=N returns {summaries:[{seq,cycle,innings,highlights}]} with exactly three strings per completed report, newest first. Omit cycle for the six latest. Socket type summaries invalidates the list. POST summary remains the on-demand current innings report.

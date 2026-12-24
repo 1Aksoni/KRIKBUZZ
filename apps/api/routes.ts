@@ -78,14 +78,12 @@ app.post(base + "/simulate", auth, async (_, res) => {
 });
 app.get(base + "/predictions", auth, async (_, res) => {
   const cycle = (await state()).score.cycle;
-  res
-    .set("Cache-Control", "no-store")
-    .json({
-      picks: await Picks.find(
-        { user: res.locals.user.id, cycle: { $gte: cycle } },
-        "cycle innings over bucket -_id",
-      ).lean(),
-    });
+  res.set("Cache-Control", "no-store").json({
+    picks: await Picks.find(
+      { user: res.locals.user.id, cycle: { $gte: cycle } },
+      "cycle innings over bucket -_id",
+    ).lean(),
+  });
 });
 app.post(base + "/predictions", auth, async (req, res) => {
   const data = z
@@ -147,6 +145,31 @@ return 1`,
   const message = await Chat.create({ text, name });
   await publish({ type: "chat", message });
   res.json(message);
+});
+app.get(base + "/summaries", async (req, res) => {
+  const cycle = z.coerce
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .parse(req.query.cycle);
+  const summaries = await Balls.find({
+    "score.ended": true,
+    highlights: { $exists: true },
+    ...(cycle ? { "score.cycle": cycle } : {}),
+  })
+    .sort({ seq: -1 })
+    .limit(6)
+    .select("seq score.cycle score.innings highlights")
+    .lean();
+  res.json({
+    summaries: summaries.map(({ seq, score, highlights }) => ({
+      seq,
+      cycle: score.cycle,
+      innings: score.innings,
+      highlights,
+    })),
+  });
 });
 for (const path of ["ask", "summary"])
   app.post(base + "/" + path, auth, async (req, res) => {
