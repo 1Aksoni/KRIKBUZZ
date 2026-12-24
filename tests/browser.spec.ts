@@ -29,13 +29,18 @@ test("mobile fan", async ({ browser }) => {
   await expect(page.locator(".score")).toBeVisible();
 });
 test("failed snapshot and retry", async ({ page }) => {
-  await page.route("**/api/matches", (r) =>
-    r.fulfill({ status: 503, json: { error: "down" } }),
-  );
+  // WebKit can bypass Playwright routing once the service worker claims the page.
+  await page.addInitScript(() => {
+    const onlineFetch = window.fetch.bind(window);
+    window.fetch = (url, init) =>
+      String(url) === "/api/matches" && !sessionStorage.getItem("restored")
+        ? Promise.resolve(Response.json({ error: "down" }, { status: 503 }))
+        : onlineFetch(url, init);
+  });
   await page.goto(webUrl);
   await expect(page.getByText("Loading match…")).toBeVisible();
   await expect(page.getByText(/Retry/)).toBeVisible({ timeout: 12000 });
-  await page.unroute("**/api/matches");
+  await page.evaluate(() => sessionStorage.setItem("restored", "yes"));
   await page.getByText(/Retry/).click();
   await expect(page.getByText("Connected", { exact: true })).toBeVisible();
 });
@@ -78,9 +83,14 @@ test("login survives refresh and clears on logout or a rejected token", async ({
   await page.reload();
   await expect(signIn).toBeVisible();
   await login();
-  await page.route("**/api/matches/demo/ask", (r) =>
-    r.fulfill({ status: 401, json: { error: "Sign in required" } }),
-  );
+  // Keep a valid UI expiry and exercise actual server signature rejection.
+  await page.evaluate(() => {
+    const saved = JSON.parse(sessionStorage.getItem("krikbuzz.session")!);
+    saved.token = saved.token.split(".").slice(0, 2).join(".") + ".invalid";
+    sessionStorage.setItem("krikbuzz.session", JSON.stringify(saved));
+  });
+  await page.reload();
+  await expect(signOut).toBeVisible();
   await page.getByLabel("Question").fill("score");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(signIn).toBeVisible();
