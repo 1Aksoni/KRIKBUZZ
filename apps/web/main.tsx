@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useRef, type FormEvent } from "react";
 import {
   QueryClient,
   QueryClientProvider,
@@ -17,34 +17,83 @@ function Account() {
   const { name } = session();
   const [mode, set] = useState(""),
     [error, fail] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [pending, waiting] = useState(false);
+  useEffect(() => {
+    if (mode && dialog.current) {
+      if (!dialog.current.open) dialog.current.showModal();
+      dialog.current.querySelector("input")?.focus();
+    }
+  }, [mode]);
+  function dismiss() {
+    dialog.current?.close();
+    set("");
+    fail("");
+    trigger.current?.focus();
+  }
   async function login(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    waiting(true);
     try {
       const r = await api(
         "/auth/" + mode,
         Object.fromEntries(new FormData(e.currentTarget)),
       );
+      dismiss();
       session.setState({ name: r.user.name, token: r.token });
       set("");
       fail("");
     } catch (e) {
       fail(String(e));
+    } finally {
+      waiting(false);
     }
   }
   return name ? (
-    <button onClick={() => session.setState({ token: "", name: "" })}>
+    <button
+      ref={trigger}
+      onClick={() => session.setState({ token: "", name: "" })}
+    >
       {name} · Sign out
     </button>
   ) : (
     <>
-      <button onClick={() => set("login")}>Sign in</button>
+      <button ref={trigger} aria-haspopup="dialog" onClick={() => set("login")}>
+        Sign in
+      </button>
       {mode && (
-        <div className="fixed inset-0 bg-black/80 grid place-items-center z-10">
+        <dialog
+          ref={dialog}
+          aria-labelledby="auth-title"
+          onCancel={(e) => {
+            e.preventDefault();
+            dismiss();
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== "Tab") return;
+            const controls = e.currentTarget.querySelectorAll<HTMLElement>(
+              "button:enabled,input:enabled",
+            );
+            const first = controls[0],
+              last = controls[controls.length - 1];
+            if (e.shiftKey && document.activeElement === first) {
+              e.preventDefault();
+              last.focus();
+            }
+            if (!e.shiftKey && document.activeElement === last) {
+              e.preventDefault();
+              first.focus();
+            }
+          }}
+        >
           <form className="grid gap-4 card w-80 max-w-full" onSubmit={login}>
-            <button type="button" onClick={() => set("")}>
+            <button type="button" onClick={dismiss}>
               Close
             </button>
-            <h2>{mode === "login" ? "Welcome back" : "Join Krikbuzz"}</h2>
+            <h2 id="auth-title">
+              {mode === "login" ? "Welcome back" : "Join Krikbuzz"}
+            </h2>
             {mode === "signup" && (
               <input
                 name="name"
@@ -68,7 +117,9 @@ function Account() {
               minLength={8}
               required
             />
-            <button className="primary">Continue</button>
+            <button className="primary" disabled={pending}>
+              {pending ? "Signing in…" : "Continue"}
+            </button>
             <button
               type="button"
               onClick={() => set(mode === "login" ? "signup" : "login")}
@@ -77,7 +128,7 @@ function Account() {
             </button>
             <p role="alert">{error}</p>
           </form>
-        </div>
+        </dialog>
       )}
     </>
   );
@@ -131,10 +182,12 @@ function Panel({ ask = false }) {
             name={ask ? "question" : "text"}
             placeholder={ask ? "How many sixes?" : "Write a message…"}
           />
-          <button>{ask ? "Ask" : "Send"}</button>
+          <button disabled={result === "Sending…"}>
+            {ask ? "Ask" : "Send"}
+          </button>
         </div>
         {ask && (
-          <button id="summary" formNoValidate>
+          <button id="summary" disabled={result === "Sending…"} formNoValidate>
             Innings highlights
           </button>
         )}
@@ -259,7 +312,7 @@ function Finished() {
   );
 }
 function App() {
-  const { balls, status } = live();
+  const { balls, status, announcement } = live();
   const match = useQuery<{ score: Score }[]>({
     queryKey: ["match"],
     queryFn: () => api("/matches"),
@@ -279,11 +332,22 @@ function App() {
     s?.innings === 2 ? ["Australia", "India"] : ["India", "Australia"];
   return (
     <main className="max-w-7xl mx-auto p-3 sm:p-6">
-      <header className="flex items-center gap-3 mb-6">
+      <header className="flex flex-wrap items-center gap-3 mb-6">
         <b className="mr-auto text-xl italic">
           Krikbuzz<span> Live</span>
         </b>
-        <small role="status">{status}</small>
+        <small role="status" aria-atomic="true">
+          <span className="sr-only">Connection </span>
+          <span>{status}</span>
+        </small>
+        <div
+          role="status"
+          className="sr-only"
+          aria-atomic="true"
+          data-testid="score-announcement"
+        >
+          {announcement}
+        </div>
         <Account />
       </header>
       {!s ? (
@@ -307,7 +371,10 @@ function App() {
               {teams[0]} <small>vs {teams[1]}</small>
             </h1>
             <div className="flex flex-wrap items-end gap-x-6">
-              <b className="score">
+              <b
+                className="score"
+                aria-label={s.runs + " runs for " + s.wickets + " wickets"}
+              >
                 {s.runs}/{s.wickets}
               </b>
               <div>

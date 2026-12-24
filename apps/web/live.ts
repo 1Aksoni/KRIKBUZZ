@@ -74,7 +74,12 @@ export async function api(path: string, data?: object) {
     );
   return response.json();
 }
-export const live = create<{ status: string; balls: Ball[] }>(() => ({
+export const live = create<{
+  status: string;
+  balls: Ball[];
+  announcement: string;
+}>(() => ({
+  announcement: "",
   status: "Connecting",
   balls: [],
 }));
@@ -83,6 +88,7 @@ export function useStream(score?: Score) {
   const ready = !!score;
   useEffect(() => {
     if (!ready || !score) return;
+    const initialSeq = score.seq;
     let last = Math.max(score.seq - 30, 0),
       closed = false,
       socket: WebSocket,
@@ -115,7 +121,26 @@ export function useStream(score?: Score) {
             event.commentary = early.get(event.seq);
             early.delete(event.seq);
           }
-          live.setState((s) => ({ balls: [event, ...s.balls].slice(0, 40) }));
+          const important =
+            event.seq > initialSeq &&
+            (event.score.ended || event.outcome === "W" || event.complete);
+          const message =
+            (event.score.ended
+              ? "Innings complete"
+              : event.outcome === "W"
+                ? "Wicket"
+                : "Over complete") +
+            ". " +
+            event.score.runs +
+            " runs for " +
+            event.score.wickets +
+            " wickets after " +
+            event.score.overs +
+            " overs.";
+          live.setState((s) => ({
+            announcement: important ? message : s.announcement,
+            balls: [event, ...s.balls].slice(0, 40),
+          }));
           last = event.seq;
         } else if (event.type === "commentary" && event.seq > last) {
           if (early.size >= 40) early.delete(early.keys().next().value!);

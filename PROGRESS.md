@@ -61,3 +61,5 @@ Real moderation isolated test passed sequentially. Benign 200, abuse 422, invali
 Nine Vitest and four WebKit cases passed, including opening extras, concurrent first picks and refresh restoration. Vite logged socket resets after test teardown.
 
 Nine tests passed. A first test incorrectly expected one summary after a one-run chase completed a second innings. It now checks both transitions. Gemini delivered 100 of 100 lines for seq 862–961 with no pending or failed jobs. During historical recovery median 122693 ms, p95 230683 ms and maximum 237885 ms. Measuring a second window beginning at 1030.
+
+WebKit passed 5 cases on the production build. Checked dialog naming, forward and reverse Tab wrapping, Escape, focus return, status markup and width at 320px. Assistive technology speech not manually audited. Real automatic highlights visible for seq 1024 and 918.

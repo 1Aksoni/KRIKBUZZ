@@ -112,3 +112,33 @@ i {
     font-size: 11px;
   }
 }
+dialog {
+  margin: auto;
+  max-width: calc(100vw - 24px);
+  max-height: 90dvh;
+  color: inherit;
+  background: transparent;
+  border-radius: 18px;
+}
+dialog::backdrop {
+  background: #000b;
+}
+:focus-visible {
+  outline: 3px solid #60efbb;
+  outline-offset: 3px;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+summary {
+  cursor: pointer;
+}
+fieldset {
+  min-inline-size: 0;
+}
+@media (max-width: 440px) {
+  input {
+    font-size: 16px;
+  }
+}

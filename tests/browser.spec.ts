@@ -87,3 +87,35 @@ test("login survives refresh and clears on logout or a rejected token", async ({
   await page.reload();
   await expect(signIn).toBeVisible();
 });
+
+test("dialog focus, keyboard wrap, Escape and live region", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 600 });
+  await page.goto(webUrl);
+  const sign = page.getByRole("button", { name: "Sign in" });
+  await sign.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("dialog", { name: "Welcome back" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Email")).toBeFocused();
+  const close = page.getByRole("button", { name: "Close" });
+  await close.focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(
+    page.getByRole("button", { name: "Create account" }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(sign).toBeFocused();
+  await expect(page.getByTestId("score-announcement")).toHaveAttribute(
+    "role",
+    "status",
+  );
+  await expect(page.locator("header")).toContainText("Connected");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+});
