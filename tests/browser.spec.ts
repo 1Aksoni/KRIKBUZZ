@@ -18,6 +18,9 @@ test("mobile fan", async ({ browser }) => {
   await expect(page.getByText(/Locked in/)).toBeVisible();
   await page.reload();
   await expect(page.getByText("Locked in · 6-10")).toBeVisible();
+  await page.getByLabel("Question", { exact: true }).fill("What is the score?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.locator("#ask > [role=status]")).toContainText("runs");
   const text = crypto.randomUUID();
   await page.getByLabel("Message").fill(text);
   await page.getByText("Send", { exact: true }).click();
@@ -93,10 +96,14 @@ test("login survives refresh and clears on logout or a rejected token", async ({
     saved.token = saved.token.split(".").slice(0, 2).join(".") + ".invalid";
     sessionStorage.setItem("krikbuzz.session", JSON.stringify(saved));
   });
+  // Restoring predictions can reject the token before the first paint.
+  const rejected = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/matches/demo/predictions") &&
+      response.status() === 401,
+  );
   await page.reload();
-  await expect(signOut).toBeVisible();
-  await page.getByLabel("Question").fill("score");
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await rejected;
   await expect(signIn).toBeVisible();
   await page.reload();
   await expect(signIn).toBeVisible();
@@ -189,4 +196,34 @@ test("voice input waits for review and keeps keyboard editing", async ({
   await expect(input).toBeFocused();
   await input.fill("How many sixes?");
   await expect(input).toHaveValue("How many sixes?");
+});
+
+test("Ask and Send stay on one line inside their cards", async ({ page }) => {
+  await page.goto(webUrl);
+  for (const width of [320, 768, 1024, 1464]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const id of ["ask", "chat"]) {
+      const button = page.locator("#" + id + " button[type=submit]");
+      await expect(button).toBeVisible();
+      const fits = await button.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const bounds = el.getBoundingClientRect();
+        const input = el
+          .parentElement!.querySelector("input")!
+          .getBoundingClientRect();
+        const card = el.closest("section")!.getBoundingClientRect();
+        return (
+          range.getClientRects().length === 1 &&
+          el.scrollWidth <= el.clientWidth &&
+          input.width > 0 &&
+          input.left >= card.left &&
+          input.right < bounds.left &&
+          bounds.right <= card.right &&
+          bounds.right <= window.innerWidth
+        );
+      });
+      expect(fits, id + " at " + width).toBe(true);
+    }
+  }
 });

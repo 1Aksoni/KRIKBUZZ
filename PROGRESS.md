@@ -114,3 +114,6 @@ Split verification passed 7/7 WebKit cases and 50 clients across two local proce
 
 ## GitHub preparation
 Render validation now accepts private Key Value endpoints with optional authentication and still requires authenticated TLS for public Redis. Isolated npm test passed 15/15 in four files. Lint and production build passed. Public Render connectivity remains unverified.
+
+## Responsive Ask and Send controls
+The shared form now reserves space for the button and lets the input shrink. Isolated npm test passed 15/15. Split WebKit passed 8/8 including mobile submissions and single-line labels at 320, 768, 1024 and 1464 px. Corrected a status selector and a race in the rejected-session test. Lint and production build passed.

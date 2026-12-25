@@ -178,7 +178,7 @@ function Panel({ ask = false }) {
         </div>
       )}
       <form onSubmit={submit}>
-        <div className="flex gap-2 my-3">
+        <div className="my-3 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
           <input
             required
             ref={input}
@@ -186,7 +186,11 @@ function Panel({ ask = false }) {
             name={ask ? "question" : "text"}
             placeholder={ask ? "How many sixes?" : "Write a message…"}
           />
-          <button disabled={result === "Sending…"}>
+          <button
+            type="submit"
+            className="whitespace-nowrap"
+            disabled={result === "Sending…"}
+          >
             {ask ? "Ask" : "Send"}
           </button>
         </div>
