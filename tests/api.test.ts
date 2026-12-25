@@ -4,6 +4,7 @@ import { delivery, initial } from "../packages/shared";
 import { test, expect, vi } from "vitest";
 import request from "supertest";
 import mongoose from "mongoose";
+import { spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import WebSocket from "ws";
 import { once } from "node:events";
@@ -418,3 +419,33 @@ test("match integration", async () => {
   redis.disconnect();
   await mongoose.disconnect();
 }, 30000);
+
+test("reviewer logins work only with local storage and return the intended roles", async () => {
+  const run = (mongo: string) =>
+    spawnSync(process.execPath, ["--import", "tsx", "tests/logins.ts"], {
+      encoding: "utf8",
+      env: { ...process.env, MONGO: mongo },
+      timeout: 10000,
+    });
+  const remote = run("mongodb+srv://cluster.example.org/krik");
+  expect(remote.status).toBe(1);
+  expect(remote.stderr).toContain("Use the local Compose");
+  const local = run(process.env.MONGO!);
+  expect(local.status).toBe(0);
+  await mongoose.connect(process.env.MONGO!);
+  try {
+    const roles = [];
+    for (const row of local.stdout.trim().split("\n")) {
+      const [role, email, password] = row.split(" ");
+      const login = await request(app)
+        .post("/api/auth/login")
+        .send({ email, password })
+        .expect(200);
+      expect(login.body.user.role).toBe(role);
+      roles.push(role);
+    }
+    expect(roles).toEqual(["fan", "admin"]);
+  } finally {
+    await mongoose.disconnect();
+  }
+}, 20000);

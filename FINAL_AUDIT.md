@@ -44,7 +44,13 @@ After the chat change in `7a09614`, a real Gemini moderation test ran with comme
 
 ## Local verification
 
-Lint and production build passed. The split-host suite passed 16 automated tests and eight WebKit scenarios. Its 50-client run recorded 12 ms median, 14 ms P95 and 15 ms maximum, with zero gaps, zero duplicates and 100 of 100 replayed deliveries. The isolated 16-test suite passed again during documentation review.
+Lint and production build passed. The split-host suite passed 16 automated tests and eight WebKit scenarios. Its 50-client run recorded 12 ms median, 14 ms P95 and 15 ms maximum, with zero gaps, zero duplicates and 100 of 100 replayed deliveries. The submission check passed 17/17 isolated tests, including login with both generated reviewer roles and rejection of a remote database by the local account helper.
+
+## Submission checks
+
+- A clean WebKit context with empty cookies and storage loaded the [live site](https://krikbuzz-gamma.vercel.app/) over HTTPS with status 200. The signed-out view received ordered sequences 5278–5280, including two new live deliveries.
+- The [required routes](docs/API_CONTRACT.md) match the API section of the original repository specification. The supported match ID is `demo`.
+- Gitleaks reported no findings in the scanned Git history. A separate exact-value check found no matches for local application secrets in reachable Git objects. Scans cannot guarantee that every possible credential format was detected.
 
 ## Remaining checks
 

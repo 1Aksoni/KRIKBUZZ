@@ -17,6 +17,10 @@ Run commands from the repository root with Node.js 24, npm 11, Bash, OpenSSL and
 
 The test-only provider accepts ordinary text, blocks `abuse` and simulates an outage for `failure`. [Browser tests](../tests/browser.spec.ts) check mobile submissions, draft retention, keyboard navigation, authentication, reconnection, offline reload, voice input and responsive controls. Simulated speech and push tests cannot verify physical device behavior.
 
+## Reviewer accounts
+
+Run `npm run demo:users` with the local Compose database running. The helper generates new fan and admin credentials, stores only password hashes and prints the login details locally. It never promotes an existing user. The integration test runs the helper in a separate process against disposable MongoDB, verifies both roles via the login endpoint and checks that a remote connection string is rejected.
+
 ## Real Gemini checks
 
 These commands consume provider quota. Configure the API credentials locally and keep them out of Git.

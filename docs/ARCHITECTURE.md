@@ -1,4 +1,6 @@
-# System architecture
+# Delivery and recovery
+
+See the [system architecture](../ARCHITECTURE.md) for the data model and trade-offs.
 
 ```mermaid
 flowchart LR
