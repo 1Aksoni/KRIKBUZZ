@@ -1,13 +1,44 @@
-# Technical walkthrough
-1. Open apps/api/main.ts. Express serves snapshots, authenticated writes and history. ws delivers updates. The demo scheduler sleeps until the next scheduled delivery after a commit and retries idle checks every 200 ms. An admin request also checks the same deadline.
-2. Follow tick in store.ts. A transaction reads State and writes its next score, due time and immutable delivery facts. Concurrent writers conflict on State and retry against the new deadline. Restart reads the saved score. An innings ends at 120 legal balls, ten wickets or a successful chase. The next delivery advances the innings or cycle while seq keeps increasing.
-3. In routes.ts advance publishes only after commit. Redis delivers the payload to each hub. An in-order live event goes straight to each caught-up socket. In hub.ts register the socket before reading history. Each socket has a single drain loop. A dirty flag coalesces notifications while Mongo buffers the actual events. Fetch pages of 100 after the cursor. Check continuity before sending. Terminate slow consumers and use ping/pong every 15 seconds. One indexed heartbeat query per hub detects missed publications.
-4. In apps/web/live.ts Zustand retains the last applied event across socket retries. A gap closes the socket. Reconnection requests the missing suffix. A new page starts with the last 30 deliveries. TanStack Query refreshes chat and rankings after notifications.
-5. Submit a pick. Incrementing revision serializes validation against the scorer. The shared predictionTargets helper includes the imminent unstarted over, following over and next opener in the closing stages. A first extra closes its over. The API restores the fan’s submitted buckets after a refresh. Unique indexes reject simultaneous duplicates. The sixth legal delivery assigns points only to unsettled rows in its transaction. A partial final over has no settlement.
-6. Chat uses a Redis sorted set and a Lua script to expire attempts outside the rolling window atomically. Moderation must explicitly allow the text before Mongo insertion and publication. React renders plain text.
-7. AI work is scheduled in the persisted delivery and processed independently. Eight shared in-flight slots and timeouts of 10 seconds for commentary, two five-second attempts on a moderation timeout, and 4.5 seconds for questions bound work. Excess requests fail immediately. Questions match an allowlist. Gemini receives supported questions and server-verified answer options. The provider chooses a variant by number for questions and summaries. The worker normally takes twelve due deliveries, up to twenty-four in recovery, and flushes a small batch after thirty seconds. Gemini returns an ordered list of detail indices for each play. Zod validates the lists and the server renders the selected facts. Each update is saved and broadcast by seq. A quota response pauses model calls via a shared Redis deadline. The browser renders a labeled live score immediately. The two fictional squads have eleven players each. Compare the last card from each innings in the current cycle to find match leaders. Return all tied leaders. Do not estimate an unknown legacy player. The closing ball owns an automatic three-highlight recap covering score, boundaries and the most productive over. The on-demand summary covers score, boundaries and pace.
-8. At 100,000 fans, reconnection storms and outbound bandwidth are likely early bottlenecks. Future work could share a per-instance tail cache for replay, partition by match, materialize rankings and move large settlement batches to idempotent workers. A transactional outbox could close the commit-to-publish crash window. These changes are proposals.
+# How a delivery reaches a fan
 
-Compare the Live score label on a new delivery with its later AI commentary label. In test mode look for Test commentary. Explain why a historical line with no source has a neutral label. Show how tests/coverage.ts separates completed jobs from timed Gemini results. Ask how a backlog affects measured latency even when all jobs eventually succeed.
+Consider a fan who loses connectivity after delivery 42. The server continues scoring through delivery 50. Delivery 51 arrives while the browser is fetching the missing balls.
 
-For deployment, show /api/ready and two increasing sequence numbers. Explain how a healthy subscriber can report ready while the writer is down. Use tests/proxy.sh for local TLS and npm run verify:split for cross-origin browser checks. Public load still requires approval and a reachable target.
+## 1. Compute and commit the score
+
+The writer in [main.ts](../apps/api/main.ts) calls [advance](../apps/api/routes.ts). The scoring transaction in [store.ts](../apps/api/store.ts) reads the current state and checks the next delivery deadline. Competing writers contend on the same state document. A transaction retry rechecks the deadline.
+
+[The shared engine](../packages/shared/index.ts) computes the next score. A wide adds one run without advancing the legal ball count. A single on the sixth legal ball ends the over. [Player attribution](../packages/shared/players.ts) records the participants before changing strike or replacing a dismissed batter.
+
+A MongoDB 8 bulk write updates the score, inserts the delivery and settles eligible picks in one transaction. The writer publishes the ball to Redis after commit. If the process stops between those steps, the durable delivery remains available for replay.
+
+## 2. Recover the missing sequence
+
+The [browser](../apps/web/live.ts) reconnects with `/ws?matchId=demo&since=42`. The [hub](../apps/api/hub.ts) registers the socket before it reads history.
+
+1. MongoDB returns deliveries 43–50 in ascending order. Readers requesting the same cursor can share an in-flight query.
+2. A Redis notification for 51 marks that socket for another read while replay is running.
+3. The hub sends each delivery once and reads again after 50. If the first page already included 51, the cursor has advanced and the next read excludes it.
+4. Once caught up, the socket receives consecutive committed events directly from Redis. A sequence gap triggers another history read.
+
+Replay pages contain at most 100 deliveries. The hub checks the latest persisted sequence every 15 seconds while clients are connected. That check can recover a missed final publication. The hub closes slow connections above its send-buffer threshold so the client can resume from its last applied sequence.
+
+## 3. Resolve predictions
+
+A prediction and a new delivery both write the match state. This serializes the lock check with scoring. A unique index allows one pick per fan, match cycle, innings and over. The first delivery locks the over, even when it is an extra.
+
+The sixth legal delivery awards 10, 3 or 0 points for an exact, adjacent or incorrect bucket. Settlement matches only picks with no points yet. An incomplete over awards no points. The leaderboard aggregates settled picks across demo cycles.
+
+## 4. Add commentary without delaying delivery
+
+[The worker](../apps/api/jobs.ts) claims pending deliveries with a time-limited lease. Gemini selects details from server-computed options. The server validates the response, stores the result against the matching sequence and then publishes a commentary update. A late response cannot overwrite another worker's claim.
+
+The browser displays a live score while commentary is pending. It can also buffer a commentary event that arrives before its ball. The last delivery of an innings owns the three-highlight recap, so the next innings can start before the recap is ready.
+
+## 5. Handle questions and chat
+
+[Question handling](../apps/api/questions.ts) recognizes supported topics and players. The server calculates numerical answers from stored scores. If model wording is unavailable, it can still return the verified facts. Incomplete historical player records produce an unavailable response.
+
+Chat follows a stricter path. The API authenticates the fan, checks a rolling Redis limit and requires an explicit moderation approval before storing or broadcasting a message. Moderation and commentary have separate default models. [Quota tracking](../apps/api/quota.ts) shares each model's deadline across instances.
+
+## Scaling considerations
+
+Adding subscriber processes distributes socket traffic. Each process still sends a full score snapshot per connected fan. Reconnection bursts can drive history reads, and leaderboard queries aggregate across a growing number of picks. The [load measurements](../FINAL_AUDIT.md) cover 50 simultaneous clients. Larger deployments need separate bandwidth, reconnect and storage tests.

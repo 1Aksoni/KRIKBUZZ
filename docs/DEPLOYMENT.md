@@ -2,10 +2,10 @@
 
 For Vercel, Render, MongoDB Atlas, Render Key Value and Gemini follow the [cloud setup guide](RENDER.md).
 
-This is a deployment recipe. No public site has been provisioned. The target is one always-on Linux VM with systemd, Caddy 2, Node 24 at /usr/bin/node and npm 11. Serverless request-only functions cannot keep this scheduler and WebSocket hub alive. A second API process can share the same private database services.
+The following self-hosted alternative uses one always-on Linux VM with systemd, Caddy 2, Node 24 at /usr/bin/node and npm 11. Serverless request-only functions cannot keep this scheduler and WebSocket hub alive. A second API process can share the same private database services.
 
 1. On an authorized VM, create an unprivileged krikbuzz user. Put a clean checkout in /srv/krikbuzz. Keep the project root free of .env files. From there run npm ci --include=dev and npm run build as the build user. The API uses the installed tsx loader at runtime. Allow the caddy user to traverse parent directories and read only public build assets under apps/web/dist. The proxy file root never includes the source or secrets.
-2. Point an owned DNS name at the VM. Allow inbound TCP 80 and 443 and restrict administrative access. Keep the API bound to loopback. Use a private MongoDB replica set with transaction support, authenticated Redis with Lua and pub/sub, and outbound HTTPS access to Gemini. Use TLS database URLs, backups, log rotation and synchronized clocks. Do not expose the unauthenticated development Compose stack.
+2. Point an owned DNS name at the VM. Allow inbound TCP 80 and 443 and restrict administrative access. Keep the API bound to loopback. Use a private MongoDB 8 replica set with transaction support, authenticated Redis with Lua and pub/sub, and outbound HTTPS access to Gemini. Use TLS database URLs, backups, log rotation and synchronized clocks. Do not expose the unauthenticated development Compose stack.
 3. Create /etc/krikbuzz/api.env with root-only read access. Use real values for the following variables. Never prefix a credential with VITE_.
 
 | Variable | Production value |

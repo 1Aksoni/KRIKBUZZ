@@ -1,50 +1,102 @@
 # Krikbuzz Live
 
-For Vercel, Render, MongoDB Atlas, Render Key Value and Gemini follow the [cloud setup guide](docs/RENDER.md).
+[**Open the live demo**](https://krikbuzz-gamma.vercel.app/) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API_CONTRACT.md) · [Test results](FINAL_AUDIT.md)
 
-Two-innings T20 simulation with an India vs Australia demo. Scores are simulated. Use Node 24, npm 11 and Docker Compose.
+Follow a simulated India–Australia T20 match, predict the next over and ask questions about individual players. The simulator targets one delivery every two seconds and starts a new match after the chase. The teams use fictional rosters.
+
+![Desktop match centre showing Australia chasing 117, recent deliveries, over predictions and match questions](docs/images/desktop.png)
+
+<details>
+<summary>Mobile scoreboard and ball feed</summary>
+
+<img src="docs/images/mobile.png" width="320" alt="Mobile scoreboard with section navigation and a chronological ball feed">
+</details>
+
+## Try the demo
+
+1. Expand **Scorecard** to see individual runs, balls faced, fours and sixes. The score and delivery history are public.
+2. Create a fan account and choose a run range under **Predict the over**. The first delivery locks the pick, including a wide or no-ball. An exact pick earns 10 points and an adjacent range earns 3.
+3. Ask **Who has scored the most sixes?** or **What is the current run rate?** The server calculates the figures from stored deliveries. Gemini selects wording from verified alternatives.
+4. Open **Fan chat** to discuss the match. Only messages approved by moderation appear in the feed.
+
+A cold start can delay the first connection. The score remains available during AI outages. The feed distinguishes live score lines from completed AI commentary.
+
+## How a ball reaches the browser
+
+```mermaid
+flowchart LR
+    W["Simulator · Render"] -->|Commit score and delivery| DB[("MongoDB Atlas")]
+    W -->|Publish after commit| R["Render Key Value"]
+    R --> H["WebSocket hub"]
+    DB -->|Replay missed deliveries| H
+    H -->|WSS| B["React client · Vercel"]
+    B -->|HTTPS| A["Express API"]
+    A --> DB
+    A -->|Moderation and questions| G["Gemini"]
+```
+
+Every delivery has a sequence number that continues across innings and matches. A connected browser receives the next ball directly. After a disconnect it requests only the missing sequence numbers. Commentary runs asynchronously and updates the matching ball later.
+
+| Directory | Responsibility |
+|---|---|
+| [apps/web](apps/web) | React, TypeScript, Tailwind CSS, TanStack Query and Zustand |
+| [apps/api](apps/api) | Express routes, JWT authentication, WebSockets, simulator and Gemini workers |
+| [packages/shared](packages/shared) | Scoring, player attribution, prediction rules and shared types |
+| [tests](tests) | Unit, integration, WebKit, provider and load checks |
+
+## Run locally
+
+Use Node.js 24, npm 11 and Docker Compose. Run these commands at the repository root.
 
 ```sh
 npm ci
-cp .env.example .env
+cp -n .env.example .env
 openssl rand -hex 32
 docker compose up -d --wait
 ```
 
-Paste the random output into JWT_SECRET in .env. Set GEMINI_API_KEY from [Google AI Studio](https://aistudio.google.com/apikey) and restart the API. GEMINI_MODEL defaults to gemini-3.1-flash-lite. The commentary worker normally requests twelve balls at once and up to twenty-four during recovery, even without viewers. Chat uses GEMINI_MODERATION_MODEL (default gemini-3.5-flash-lite) with the same key. Questions and commentary use GEMINI_MODEL. On HTTP 429, the API shares the requested cooldown across processes for that model. The live score line remains visible. Failed batches remain in MongoDB for retry. Monitor your quota and billing. Without a working provider, chat fails closed and the score stream stays available. The model receives submitted chat text for moderation, supported questions and verified reports, or delivery facts. Keep secrets out of the web build.
+Set `JWT_SECRET` in `.env` to the generated value on first setup. Keep existing secrets when restarting. The defaults connect to the local MongoDB 8 replica set and Redis. Add `GEMINI_API_KEY` for commentary, summaries and moderation. Without a key, score updates and predictions work, supported questions return calculated facts and chat submissions remain disabled.
 
-Run `npm run api` and `npm run web` in separate terminals. Open http://localhost:5173. Choose Sign in then Create account. Watch a full over and predict the next one. Login survives refresh in the same tab for the remaining lifetime of the 12-hour token. Sign out to remove it from that tab. If browser storage is blocked, login lasts only until reload. To add a second instance run `PORT=4001 WRITER=off npm run api` with the same environment.
+Start the API and web client in separate terminals.
 
-For a first admin, supply ADMIN_EMAIL and ADMIN_PASSWORD via a secret manager or hidden shell input and run `npm run api -- --seed`. Use a new email. The command never promotes an existing user. Clear the variables afterward.
+```sh
+npm run api
+```
+
+```sh
+npm run web
+```
+
+Open [localhost:5173](http://localhost:5173). The Vite proxy forwards API and WebSocket traffic to port 4000. Check [API readiness](http://localhost:4000/api/ready) if the page cannot connect.
 
 ## Verification
 
-Run `npm run lint` and `npm run build`. Install redis-server on PATH for tests, then `npx playwright install webkit` and `npm run verify`. The verification suite uses separate ports and builds a production preview. See [testing](docs/TESTING.md) for dependencies and scope.
+Install `redis-server` on your PATH for the disposable test environment. The first run downloads a MongoDB binary.
 
-## Exploring the match
+```sh
+npx playwright install webkit
+npm run lint
+npm run verify
+```
 
-Expand Scorecard to find the fictional squads and current batter. Try “Who is the top scorer?”, “Who took the most wickets?” or “What is Aarav Sen’s strike rate?”. A match with legacy records may need a new innings or cycle before player answers become available. Look under Completed innings for retained reports. The first over of the next innings opens during the closing stages of this one. A saved pick appears again on refresh.
+The [public load test](FINAL_AUDIT.md) connected **50 clients** and timed 250 deliveries per run. After optimization, median latency ranged from 626 to 631 ms. All three runs replayed 100 of 100 missed events with zero gaps or duplicates. Two runs met the one-second maximum. The first peaked at 1,324 ms.
 
-## Optional browser features
+See [test commands](docs/TESTING.md) for split hosting, provider tests and the measurement method.
 
-- Visit the production build online once over HTTPS or localhost. A service worker caches a separate offline view of the latest public batting card. Only the score and delivery time go into localStorage. No private API responses are cached. Development mode intentionally skips service worker registration.
-- Voice input appears in browsers offering speech recognition. It may use the browser vendor’s network service. Review the transcript and press Ask to submit.
-- Wicket alerts are off unless configured. Generate one VAPID pair locally with `npx web-push generate-vapid-keys` and store VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT (a real mailto contact or HTTPS URL) outside Git. Never paste private key output in a report. Restart the API. In a supported browser sign in on the production build and explicitly enable notifications. Disable before leaving a shared device. One active endpoint per user. Delivery is best effort and a slow prior fan-out can skip a subsequent wicket.
+## Deployment and operations
 
-## Provider budget
+- [Vercel and Render setup](docs/RENDER.md) covers Atlas, Render Key Value and Gemini. Only `VITE_API_ORIGIN` belongs in the frontend build. Run a single always-on writer for continuous simulation.
+- [Self-hosting](docs/DEPLOYMENT.md) covers a Linux service, Caddy, HTTPS and WebSocket upgrades.
+- To seed an administrator, supply `ADMIN_EMAIL` and `ADMIN_PASSWORD` privately, run `npm run api -- --seed` and clear those variables. The command creates a new account and never promotes an existing user.
 
-Set COMMENTARY_BATCH_SIZE on the API from 6 to 48 (default 12). At one ball every two seconds, twelve per request costs about 3,600 calls per day before retries, summaries and interactive use. At 48 per request that drops to 900 calls per day, with a longer wait for commentary. A partial batch flushes after 2.5 seconds per configured slot. Recovery processes up to twice the configured batch size, capped at 48. The server never marks deterministic score lines as Gemini.
+### Provider budget
 
-Check [project limits](https://aistudio.google.com/rate-limit) and [Gemini quota dimensions](https://ai.google.dev/gemini-api/docs/rate-limits). If sustained demand exceeds quota, delayed jobs will accumulate. Inspect X-Gemini-Cooldown-Ms, X-Moderation-Cooldown-Ms and X-Commentary-Batch-Size on GET /api/ready. During a commentary cooldown player answers use verified facts. Chat requires a working moderation model and an explicit approval for every message. Setting both model names to the same value shares their cooldown. Project-wide limits can still affect both models.
+At the default cadence and 12 balls per request, an always-on writer needs roughly 3,600 commentary requests per day before retries or other features. Set `COMMENTARY_BATCH_SIZE` from 6 to 48 to trade latency for fewer requests. At 48 the estimate falls to 900 per day. A growing backlog means available throughput is below demand.
 
-## Hosting
+Commentary and questions use `GEMINI_MODEL`. Chat uses `GEMINI_MODERATION_MODEL`. Each model respects its own cooldown, and project-wide limits may affect both. Check [Gemini limits](https://aistudio.google.com/rate-limit) and the [readiness headers](docs/API_CONTRACT.md). Real provider tests consume quota.
 
-See [the production runbook](docs/DEPLOYMENT.md) and [final audit](FINAL_AUDIT.md).
+### Optional browser features
 
-Serve apps/web/dist from a static host and forward /api and WebSocket upgrades on /ws to port 4000 on the same origin. Use HTTPS, origin restrictions, edge rate limits, a private Redis and a managed replica set. Compose provisions local databases. The provided Caddy and systemd files target an always-on Linux VM. Keep API clocks synchronized. Monitor disk growth and connection lag. No deployment has been performed.
+The production service worker saves a public scorecard for offline viewing. Voice input requires browser support and lets the fan review the transcript before submitting. Wicket alerts require permission and a VAPID key pair. Generate one with `npx web-push generate-vapid-keys` and set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` on the API. Device delivery is best effort.
 
-Read [progress](PROGRESS.md), [walkthrough](docs/WALKTHROUGH.md) and [learning guide](LEARNING_GUIDE.md) before presenting.
-
-For separate hosting, follow [the split deployment instructions](docs/DEPLOYMENT.md#separate-frontend-and-api). Run `npm run verify:split` to check the cross-origin client locally. Only VITE_API_ORIGIN belongs in the static build. The API requires a continuously running writer.
-
-For a repeatable real-provider check, run `bash tests/real.sh backlog` with a configured Gemini key. This spends provider quota on 100 synthetic deliveries in batches and eight questions. The UI identifies verified provider commentary, test output and local score lines separately. Older commentary without a recorded source retains a neutral label.
+[Requirements](docs/REQUIREMENTS.md) · [Delivery walkthrough](docs/WALKTHROUGH.md) · [Storage](docs/DATABASE.md) · [Design decisions](docs/DECISIONS.md)

@@ -4,7 +4,7 @@ Use the repository root for both projects. Keep local .env for Docker. No databa
 
 ## 1. Prepare the databases
 
-- In MongoDB Atlas create a database user with readWrite on krik. Copy the driver SRV connection string, include /krik before the query and remove local directConnection and replicaSet options. Use a deployment supporting transactions.
+- In MongoDB Atlas create a database user with readWrite on krik. Copy the driver SRV connection string, include /krik before the query and remove local directConnection and replicaSet options. Use MongoDB 8 or later with transaction support.
 - Create [Render Key Value](https://render.com/docs/key-value) in the same workspace and region as the API. Copy its Internal URL into REDIS on the API service. Keep external access disabled and enable internal authentication where possible. Leave REDIS_CA_FILE unset for an internal redis:// URL. The short hostname only resolves inside Render. Keep Docker Redis for local development.
 - Alternatively, in Redis Cloud enable [TLS](https://redis.io/docs/latest/operate/rc/security/database-security/tls-ssl/) and copy the TLS hostname, port, username and password. Use a database supporting pub/sub and Lua scripts. If a private CA is required, upload its PEM bundle as a Render secret file named redis_ca.pem and set REDIS_CA_FILE=/etc/secrets/redis_ca.pem. Keep certificate verification enabled.
 - URL-encode each username and password separately if it contains reserved characters. Choose nearby regions for the API and databases.

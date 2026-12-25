@@ -1,20 +1,41 @@
-# Verification
-npm test runs tests/run.sh with Vitest. npm run verify also starts two API instances, a Vite proxy, WebKit and tests/load.ts. Requires bash, openssl, redis-server, free ports 16390, 14000, 14001 and 15173 and the first-run MongoDB binary download. A disposable single-member replica set isolates the tests. CI covers lint, build and Vitest.
+# Testing
 
-The test provider accepts ordinary input, blocks the literal abuse and throws for failure. Never use NODE_ENV=test on a public server. Real provider checks require manual review of abusive, benign and ambiguous chat plus commentary and summary output. Check quota errors too.
+Run commands from the repository root with Node.js 24, npm 11, Bash, OpenSSL and `redis-server` on PATH. Install dependencies with `npm ci`. The first run downloads MongoDB 8.0.12. Browser checks require `npx playwright install webkit`.
 
-Load clients alternate between ports, skip one warmup delivery and record five each. The clock starts before Mongo commit and ends on receipt on the same machine. This includes persistence and excludes browser paint. Run with tsx tests/load.ts against running local APIs or use npm run verify.
+## Local suites
 
-Run bash tests/real.sh separately with the local Gemini key. It starts a disposable replica set and Redis, checks the actual HTTP chat route, counts inserts and socket events, uses an invalid key for fail-closed handling and restores the real key for six staggered requests within ten seconds. This consumes Gemini quota. The first parallel trials returned 503 for benign input after 4.5 and 10 seconds. Sequential live prompts returned 200 and 422. Transient failures remain possible. Run node --import tsx tests/coverage.ts START_SEQ for a read-only 100-ball window. Latency is generation timestamp through saved AI completion including retries.
+| Command | Coverage |
+|---|---|
+| `npm run lint` | TypeScript lint checks |
+| `npm run build` | Type checking and production frontend build |
+| `npm test` | Scoring, API, authentication, concurrent writes, replay, provider failures and configuration |
+| `npm run verify` | Build, Vitest, WebKit and two-process load test through the local preview |
+| `npm run verify:split` | Vitest, cross-origin browser checks and two-process load test |
+| `bash tests/proxy.sh` | HTTPS, WebSocket upgrades, origin rejection and load through Caddy. Run after the build with Docker Desktop available. |
 
-- npm run verify uses disposable databases, separate API ports and the production preview. Seven WebKit scenarios include keyboard focus and 320px layout, saved login and predictions after reload, offline scorecard recovery, and simulated voice input. The service worker bypassed two Playwright request interceptions in an earlier run. The retry fixture now injects a fetch failure and the logout test exercises an invalid JWT signature against Express.
-- npm run load against two local nodes uses ports 4000 and 4001 by default. LOAD_URL can specify one origin or a comma-separated pair. After five measured deliveries per client, all 50 disconnect and replay two missed balls each, then receive a live ball. An early disconnect, ordering error or sample above the threshold fails the check.
-- bash tests/proxy.sh checks the built app through local Caddy. Run node --import tsx tests/answers.ts with a completed tracked first innings to compare eight answers and report how often Gemini selected wording. It sends real prompts. Provider-backed checks are opt-in and excluded from CI. See ../FINAL_AUDIT.md for results and limits.
+[The runner](../tests/run.sh) starts a disposable MongoDB replica set and Redis. Run the suites serially. Redis uses port 16390. Browser verification uses 14000, 14001 and 15173. The proxy test also needs 14400 and 15443. CI runs lint, build and Vitest.
 
-Run `bash tests/real.sh backlog` with Gemini configured to seed 100 synthetic deliveries into disposable MongoDB, recover them using the normal Redis gate on port 16391 and check eight answers against the resulting scorecard. The worker polls for up to three minutes before reporting coverage. Inspect verifiedGemini, pending and failedAwaitingRetry even if the command succeeds. The clock starts when the entire backlog is created. This measures recovery, not normal two-second cadence. This check consumes real provider quota.
+The test-only provider accepts ordinary text, blocks `abuse` and simulates an outage for `failure`. [Browser tests](../tests/browser.spec.ts) check mobile submissions, draft retention, keyboard navigation, authentication, reconnection, offline reload, voice input and responsive controls. Simulated speech and push tests cannot verify physical device behavior.
 
-Run the service suites serially because they share local Redis port 16390. After npm run build, bash tests/proxy.sh starts isolated storage and a production writer with external AI and notifications disabled. Docker Desktop supplies the temporary Caddy proxy. npm run verify:split tests the client against a separate API origin and repeats WebKit and Redis load checks.
+## Real Gemini checks
 
-Run `npm run check:cloud -- https://your-api.onrender.com https://your-project.vercel.app` after deployment. See [cloud setup](RENDER.md). The proxy test exercises this command locally using the Caddy certificate. tests/render.test.ts covers configuration validation without contacting cloud services.
+These commands consume provider quota. Configure the API credentials locally and keep them out of Git.
 
-The public load script reports the fastest of three readiness round trips and a midpoint estimate of server minus client clock offset. Network asymmetry can skew that estimate by up to half the round trip. Raw latency still includes commit time. Compare writeMs to isolate database time. The integration suite covers missed Redis notifications, a duplicate, zero normal delivery history queries and a 100-ball mock backlog.
+- `bash tests/real.sh` uses isolated storage and synthetic chat messages. It checks the HTTP response, stored records, broadcasts, rate limit and continued delivery. When the models differ, the test pauses commentary to verify moderation independently.
+- `bash tests/real.sh backlog` inserts 100 synthetic balls into disposable storage and runs recovery for up to three minutes. It uses Redis port 16391 and then checks eight answers against the stored innings. Inspect verified completions, pending work and retries even if the command succeeds.
+- `node --import tsx tests/coverage.ts START_SEQ` reads a 100-delivery window from the configured database. Only timed Gemini completions count toward verified coverage. Latency includes batch waits and retries.
+
+## Deployed checks
+
+Use the assigned origins for a deployment you are authorized to test.
+
+```sh
+npm run check:cloud -- https://your-api.onrender.com https://your-project.vercel.app
+LOAD_URL=https://your-api.onrender.com LOAD_ORIGIN=https://your-project.vercel.app npm run load
+```
+
+[The smoke check](../tests/cloud.ts) verifies readiness, HTTP origin handling and two consecutive secure WebSocket events. [The load script](../tests/load.ts) connects 50 clients. After a warm-up, each client records five deliveries, disconnects, replays two missed balls and receives another live ball. A comma-separated pair of API origins divides clients between processes.
+
+Latency runs from delivery generation before commit to receipt in Node.js. Browser paint is outside the measurement. The fastest of three readiness probes estimates clock offset. The script reports raw latency without subtracting the estimate. It fails for gaps, duplicates, missing samples, incomplete replay, negative latency or any timed delivery at or above one second.
+
+See the [verification report](../FINAL_AUDIT.md) for measurements and limitations.

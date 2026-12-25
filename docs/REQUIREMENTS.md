@@ -1,117 +1,31 @@
-# Krikbuzz Live — Full-Stack Development Assignment
+# Krikbuzz Live requirements
 
-Act as a Senior Full-Stack Engineer, Software Architect, UI/UX Designer, QA Engineer, and technical mentor.
+The demo simulates a two-innings T20 match between India and Australia. Visitors can follow the score without an account. Fans sign in to predict an over, ask questions or join the conversation.
 
-Build a production-minded, submission-ready application called **Krikbuzz Live — A Real-Time Cricket Match Centre with AI**.
+## 1. Scope
 
-I am a MERN developer with 2–3 years of experience. I have only three days to complete this assignment. I also need to understand the architecture, implementation, design decisions, and internal workings for a technical walkthrough.
+- Serve a single match with ID `demo`, fictional players and repeating match cycles.
+- Keep the delivery sequence increasing across innings, cycles and process restarts.
+- Preserve the public HTTP and WebSocket contracts in section 5. See [API details](API_CONTRACT.md) for optional fields and additional routes.
+- Keep credentials on the server. Use the mock provider only in automated tests.
 
-Do not merely generate a plan or explain how to implement the application. Create the actual project files, implement the features, execute tests, and fix discovered issues.
+## 2. Technology
 
-## 1. Development principles
-
-- Prioritize mandatory assignment requirements over bonus features.
-- Use clean, maintainable, modular, strongly typed code.
-- Avoid unnecessary abstractions and overengineering.
-- Do not silently change the required API contracts.
-- Implement features in logical phases.
-- Run relevant tests after every phase.
-- Continue autonomously between phases unless genuinely blocked.
-- Do not stop after creating documentation or scaffolding.
-- Do not claim a feature works unless it has been verified.
-- Document assumptions, limitations, failed tests, and unresolved issues.
-- Never hardcode credentials or expose API keys.
-- Do not perform destructive operations or deploy paid infrastructure without approval.
-- If an external credential is unavailable, continue implementing independent features and document the blocker.
-
-## 2. Technology stack
-
-Frontend:
-
-- React
-- TypeScript
-- Vite
-- Tailwind CSS
-- shadcn/ui where useful
-- TanStack Query
-- Zustand where shared client state is needed
-
-Backend:
-
-- Node.js
-- Express.js
-- TypeScript
-- MongoDB
-- Mongoose
-- Native WebSocket using the `ws` package
-- Redis for distributed pub/sub and rate limiting
-- JWT authentication
-- bcrypt password hashing
-- Zod input validation
-
-AI:
-
-- Configurable LLM provider abstraction
-- Support at least one real provider such as Gemini or Groq
-- Environment-based provider selection
-- Timeouts and graceful failure handling
-- Mock provider for automated testing only, clearly distinguished from real AI functionality
-
-Testing and infrastructure:
-
-- Vitest
-- Supertest
-- Playwright
-- Docker Compose
-- ESLint
-- Prettier
-- GitHub Actions
-
-Prefer npm workspaces and a straightforward monorepo.
+| Layer | Components |
+|---|---|
+| Browser | React, TypeScript, Vite, Tailwind CSS, TanStack Query and Zustand |
+| API | Node.js, Express, ws, Zod, bcrypt and JWT |
+| Storage | MongoDB 8 replica set, Mongoose and Redis-compatible pub/sub |
+| AI | Gemini with bounded requests, validated responses and retry deadlines |
+| Tests | Vitest, Supertest and Playwright |
 
 ## 3. Project structure
 
-Create a structure similar to:
+The npm workspace contains the browser in `apps/web`, the API and simulator in `apps/api`, shared scoring rules in `packages/shared` and verification scripts in `tests`.
 
-```text
-krikbuzz-live/
-├── apps/
-│   ├── web/
-│   └── api/
-├── packages/
-│   └── shared/
-├── docs/
-├── tests/
-├── AGENTS.md
-├── README.md
-├── PROGRESS.md
-├── LEARNING_GUIDE.md
-├── .env.example
-├── docker-compose.yml
-└── package.json
-```
+## 4. Engineering documentation
 
-Adjust the internal structure when necessary, but document the reasoning.
-
-## 4. Documentation
-
-Before implementation, create concise, actionable documentation:
-
-- AGENTS.md
-- docs/REQUIREMENTS.md
-- docs/ARCHITECTURE.md
-- docs/DATABASE.md
-- docs/API_CONTRACT.md
-- docs/ROADMAP.md
-- docs/TESTING.md
-- docs/DESIGN.md
-- docs/DECISIONS.md
-- PROGRESS.md
-- LEARNING_GUIDE.md
-
-Include requirement traceability, architecture diagrams using Mermaid, database schemas, indexes, API contracts, WebSocket event contracts, acceptance criteria, and implementation phases.
-
-Do not spend excessive time on documentation. Keep documentation synchronized with actual implementation.
+[Architecture](ARCHITECTURE.md) · [Database](DATABASE.md) · [Decisions](DECISIONS.md) · [Verification](../FINAL_AUDIT.md) · [Deployment](RENDER.md)
 
 ## 5. Mandatory API contracts
 
@@ -385,42 +299,11 @@ Ask the match:
 - Graceful AI failure states.
 - No horizontal overflow on mobile screens.
 
-## 7. UI design direction
+## 7. Match centre layout
 
-Create a polished, professional sports match centre.
+The scoreboard shows the batting side, total, wickets, overs, run rate, chase target and recent deliveries. The page also provides the scorecard, ball feed, prediction form, leaderboard, chat, match questions, authentication and connection status.
 
-Avoid generic admin dashboard styling and childish visual elements.
-
-Use:
-
-- Dark navy and charcoal surfaces
-- Green live indicators
-- Strong scoreboard typography
-- Clear visual hierarchy
-- Subtle borders
-- Accessible contrast
-- Responsive layouts
-
-Include:
-
-- Match header
-- Live scoreboard
-- Current innings information
-- Run rate and overs
-- Recent ball indicators
-- Ball-by-ball commentary feed
-- Prediction panel
-- Leaderboard
-- Fan chat
-- Ask the Match AI interface
-- Authentication screens
-- Connection status
-
-On desktop, use a practical multi-column match centre layout.
-
-On mobile, prioritize the scoreboard and provide accessible navigation between major features.
-
-Use real backend data rather than hardcoded UI placeholders for completed features.
+Desktop uses a multi-column layout. Mobile puts the score first and provides links to each section. The design uses dark surfaces, contrasting text and a green live indicator. Connection state must be readable without relying on colour.
 
 ## 8. Additional requirements
 
@@ -436,23 +319,17 @@ Use real backend data rather than hardcoded UI placeholders for completed featur
 
 Generate a grounded innings summary containing three meaningful highlights based on stored innings data.
 
-Implement G1 and G2 after mandatory features are stable.
-
-### Bonus features
-
-Only implement these if the mandatory requirements and additional requirements are working:
+### Optional browser features
 
 - Wicket push notifications
 - Offline PWA scorecard
-- Voice-based Ask the Match
+- Voice input for match questions
 
-Do not sacrifice mandatory feature reliability for bonus features.
+## 9. Verification
 
-## 9. Testing requirements
+Run the [test suites](TESTING.md) against isolated services. Cover the following areas.
 
-Write and execute tests for:
-
-Authentication:
+Authentication
 
 - Signup and login
 - Invalid credentials
@@ -461,7 +338,7 @@ Authentication:
 - Admin authorization
 - Privilege escalation prevention
 
-Cricket scoring:
+Cricket scoring
 
 - Dot balls
 - Boundaries
@@ -473,7 +350,7 @@ Cricket scoring:
 - Run rate
 - Match reset and restart recovery
 
-WebSocket:
+WebSocket
 
 - Live delivery
 - Sequence ordering
@@ -485,7 +362,7 @@ WebSocket:
 - Slow consumers
 - Cross-instance Redis broadcasting
 
-Predictions:
+Predictions
 
 - Valid submissions
 - Invalid buckets
@@ -496,7 +373,7 @@ Predictions:
 - Idempotent settlement
 - Demo cycle isolation
 
-Chat:
+Chat
 
 - Authentication
 - Rate limiting
@@ -505,7 +382,7 @@ Chat:
 - Real-time delivery
 - Moderation failure
 
-AI:
+AI
 
 - Grounded commentary
 - Grounded question answering
@@ -513,7 +390,7 @@ AI:
 - Provider timeout
 - Non-blocking ball feed
 
-Frontend:
+Frontend
 
 - Authentication flow
 - Live scoreboard
@@ -523,130 +400,9 @@ Frontend:
 - Mobile responsiveness
 - Loading and error states
 
-Create a WebSocket load-test script for at least 50 simultaneous clients.
+Measure delivery latency, ordering and replay using at least 50 concurrent clients. Record observed results and limitations in the [verification report](../FINAL_AUDIT.md).
 
-Measure actual delivery latency and report the results. Do not invent performance numbers.
-
-## 10. Implementation schedule
-
-### Phase 1 — Foundation
-
-- Inspect the existing repository.
-- Create essential documentation.
-- Initialize the monorepo.
-- Configure TypeScript, linting and environment variables.
-- Set up MongoDB and Redis development services.
-- Implement health endpoint.
-- Implement authentication and authorization.
-
-### Phase 2 — Core live match
-
-- Design database schemas and indexes.
-- Implement cricket scoring engine.
-- Implement match state persistence.
-- Implement continuous demo simulator.
-- Implement match APIs.
-- Implement WebSocket hub.
-- Implement ordered reconnection and replay.
-- Test core live functionality.
-
-### Phase 3 — Application features
-
-- Implement predictions and leaderboard.
-- Implement fan chat and moderation.
-- Implement AI commentary.
-- Implement grounded match Q&A.
-
-### Phase 4 — Frontend
-
-- Implement complete responsive React interface.
-- Connect REST APIs.
-- Connect WebSocket.
-- Implement client state management.
-- Implement loading and error states.
-- Test real user workflows.
-
-### Phase 5 — Reliability and delivery
-
-- Implement Redis multi-instance broadcasting.
-- Implement AI innings summary.
-- Execute unit, integration and end-to-end tests.
-- Execute 50-client WebSocket load tests.
-- Fix discovered bugs.
-- Verify mandatory requirements.
-- Prepare deployment configuration.
-- Complete README and technical walkthrough.
-
-Proceed through these phases without waiting for approval between every phase.
-
-## 11. Learning and knowledge transfer
-
-I must understand the project, not just submit AI-generated code.
-
-Maintain LEARNING_GUIDE.md throughout development.
-
-For each completed module, document:
-
-1. What was built?
-2. Why was it needed?
-3. How does it work internally?
-4. What files should I read first?
-5. What is the end-to-end execution flow?
-6. Why was this approach selected?
-7. What alternatives were considered?
-8. What edge cases are handled?
-9. What tests verify it?
-10. What interview questions can be asked?
-11. What limitations remain?
-
-Use simple English and practical examples.
-
-Include important code references and actual file paths.
-
-Avoid generic explanations disconnected from the implemented code.
-
-## 12. Progress tracking
-
-Maintain PROGRESS.md with:
-
-- Current implementation phase
-- Completed features
-- Features in progress
-- Pending features
-- Tests executed
-- Test results
-- Known bugs
-- Blockers
-- Required external credentials
-- Next recommended actions
-
-Track each mandatory requirement individually.
-
-Update this file after every meaningful implementation milestone.
-
-## 13. Technical walkthrough preparation
-
-Create docs/WALKTHROUGH.md explaining:
-
-- Overall system architecture
-- REST vs WebSocket responsibilities
-- Ball generation and scoring
-- Persistence before broadcasting
-- Missed ball recovery
-- Event replay and buffering
-- Race condition prevention
-- Prediction locking and settlement
-- Chat moderation and rate limiting
-- AI grounding and hallucination prevention
-- Redis pub/sub
-- What breaks first at 100,000 concurrent fans
-- How the system could scale further
-
-Distinguish implemented capabilities from hypothetical future improvements.
-
-## 14. Definition of done
-
-The application is complete only when:
+## 10. Acceptance criteria
 
 - Mandatory endpoints exist and preserve their contracts.
 - The demo match runs continuously.
@@ -659,17 +415,3 @@ The application is complete only when:
 - Setup instructions are reproducible.
 - Tests have been executed and results documented.
 - Remaining limitations are explicitly reported.
-
-## 15. Start immediately
-
-Inspect the repository and available environment.
-
-Create the documentation and implementation roadmap, then immediately begin implementation.
-
-Do not return only a proposed plan.
-
-Work autonomously through the phases, prioritizing a working end-to-end application over unnecessary complexity.
-
-If time or execution limits prevent completion, leave the repository in a runnable state and update PROGRESS.md with exact remaining tasks.
-
-Begin now.
