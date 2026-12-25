@@ -32,3 +32,6 @@ apps/api/jobs.ts reads persisted deliveries independently of the simulator. The 
 
 ## Boundaries
 The writer stores an innings summary job on the closing ball. It runs outside score transactions. The client reads completed highlights and refreshes on a summaries notification. Optional Web Push goes to opt-in browser subscriptions only. The service worker caches an offline page and reads a saved public snapshot. Caddy fronts both HTTP and WSS. See DEPLOYMENT.md for the host layout.
+
+### Provider attribution
+apps/api/jobs.ts stores the source on completion and publishes it with seq. apps/web/live.ts buffers both text and source when an update beats its delivery. A history replay uses the same fields. apps/web/main.tsx labels only Gemini results as AI. The worker validates provider-selected detail indices and renders them against the corresponding delivery. The model cannot substitute another ball’s score.

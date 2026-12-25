@@ -210,6 +210,11 @@ test("match integration", async () => {
   const batch = await Balls.find({ seq: { $lte: 3 } })
     .sort({ seq: 1 })
     .lean();
+  expect(batch.map((b) => b.commentarySource)).toEqual([
+    "mock",
+    "mock",
+    "mock",
+  ]);
   expect(batch[0].commentary).toContain("Score " + batch[0].score.runs + "/");
   expect(batch[1].commentary).toContain(batch[1].score.overs + " overs bowled");
   expect(batch[2].commentary).toContain("in over 1");

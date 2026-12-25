@@ -91,3 +91,8 @@ Real staggered send test initially yielded four approvals, one timeout and a 429
 
 ## Final browser regression
 Service worker control bypassed two Playwright route interceptions. Injected snapshot failure at the fetch boundary and tested actual invalid JWT signature rejection on the API. All seven WebKit scenarios passed with the production build.
+
+## Completion pass
+Existing Git baseline dc893b9 retained. Reviewed ignores and captured pending split-host work in ba9e413. Isolated baseline npm test passed 11/11. Real Gemini moderation accepted cricket, blocked abuse, failed closed on invalid credentials and allowed five staggered requests before 429. Six approved records matched six broadcasts while nine deliveries arrived. One transport timeout recovered.
+
+Found that any nonempty commentary was displayed as AI. Persist and broadcast commentarySource for new completions and count only timestamped Gemini lines in provider coverage. Unknown legacy text remains readable. Mock attribution regression and isolated npm test passed. Lint and production build passed.

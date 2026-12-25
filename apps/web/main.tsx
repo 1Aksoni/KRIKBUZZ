@@ -486,7 +486,13 @@ function App() {
                       {b.commentary || scoreLine(b)}
                       <br />
                       <small>
-                        {b.commentary ? "✦ AI commentary" : "Live score"}
+                        {!b.commentary
+                          ? "Live score"
+                          : b.commentarySource === "gemini"
+                            ? "✦ AI commentary"
+                            : b.commentarySource === "mock"
+                              ? "Test commentary"
+                              : "Commentary"}
                       </small>
                     </div>
                   </article>

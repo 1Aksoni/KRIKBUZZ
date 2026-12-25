@@ -74,7 +74,9 @@ export function delivery(prev: Score, outcome: Outcome) {
     commentary: "",
   };
 }
-export type Ball = ReturnType<typeof delivery>;
+export type Ball = ReturnType<typeof delivery> & {
+  commentarySource?: "gemini" | "mock";
+};
 export function points(total: number, bucket: string) {
   return [10, 3, 0][
     Math.abs(

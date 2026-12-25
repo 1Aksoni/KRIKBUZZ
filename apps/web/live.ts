@@ -99,7 +99,10 @@ export function useStream(score?: Score) {
       closed = false,
       socket: WebSocket,
       timer: number;
-    const early = new Map<number, string>();
+    const early = new Map<
+      number,
+      Pick<Ball, "commentary" | "commentarySource">
+    >();
     function connect() {
       socket = new WebSocket(socketOrigin + "/ws?matchId=demo&since=" + last);
       socket.onopen = () => {
@@ -118,7 +121,7 @@ export function useStream(score?: Score) {
           if (event.seq <= last) return;
           if (gap(last, event.seq)) return socket.close();
           if (early.has(event.seq)) {
-            event.commentary = early.get(event.seq);
+            Object.assign(event, early.get(event.seq));
             early.delete(event.seq);
           }
           const important =
@@ -144,11 +147,20 @@ export function useStream(score?: Score) {
           last = event.seq;
         } else if (event.type === "commentary" && event.seq > last) {
           if (early.size >= 40) early.delete(early.keys().next().value!);
-          early.set(event.seq, event.commentary);
+          early.set(event.seq, {
+            commentary: event.commentary,
+            commentarySource: event.commentarySource,
+          });
         } else if (event.type === "commentary")
           live.setState((s) => ({
             balls: s.balls.map((b) =>
-              b.seq === event.seq ? { ...b, commentary: event.commentary } : b,
+              b.seq === event.seq
+                ? {
+                    ...b,
+                    commentary: event.commentary,
+                    commentarySource: event.commentarySource,
+                  }
+                : b,
             ),
           }));
         else void client.invalidateQueries({ queryKey: ["panel", event.type] });

@@ -2,7 +2,7 @@ import { MongoMemoryReplSet } from "mongodb-memory-server-core";
 import { spawn } from "node:child_process";
 const redis = spawn("redis-server", [
   "--port",
-  "16390",
+  process.env.KRIK_TEST_REDIS_PORT || "16390",
   "--bind",
   "127.0.0.1",
   "--save",

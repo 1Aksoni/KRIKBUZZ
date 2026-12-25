@@ -75,6 +75,7 @@ const schema = new Schema<StoredBall>({
   complete: Boolean,
   time: Number,
   commentary: String,
+  commentarySource: { type: String, enum: ["gemini", "mock"] },
 });
 schema.index({ summaryDue: 1 }, { sparse: true });
 schema.index({ "score.ended": 1, seq: -1 });

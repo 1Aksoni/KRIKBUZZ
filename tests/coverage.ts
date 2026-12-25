@@ -11,7 +11,10 @@ try {
   const latencies = rows
     .filter(
       (b) =>
-        b.commentaryStatus === "complete" && b.commentaryAt && b.commentary,
+        b.commentarySource === "gemini" &&
+        b.commentaryStatus === "complete" &&
+        b.commentaryAt &&
+        b.commentary,
     )
     .map((b) => b.commentaryAt! - b.time)
     .sort((a, b) => a - b);
@@ -21,6 +24,8 @@ try {
     first,
     observed: rows.length,
     complete: status("complete"),
+    verifiedGemini: latencies.length,
+    otherOrUnverified: status("complete") - latencies.length,
     pending: status("pending") + status("processing"),
     failedAwaitingRetry: status("retry"),
     latencySample: latencies.length,

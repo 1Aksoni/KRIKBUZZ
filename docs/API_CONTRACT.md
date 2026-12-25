@@ -182,3 +182,8 @@ GET /api/matches/demo/summaries?cycle=N returns {summaries:[{seq,cycle,innings,h
 Score.card holds batting and bowling arrays, current striker, partner, next batter and bowler indexes, extras and freeHit. It can be missing in old innings. Delivery.players describes the pre-delivery participants and bowler credit. batRuns and extras split the team increment. Replay includes persisted commentary and its status. Only render an AI label for a nonempty saved line.
 
 Optional Bearer routes under /api/matches/demo/alerts support GET for the public VAPID key or null, POST with a PushSubscription JSON object, and DELETE to remove the signed-in fan’s endpoint. Successful changes return {enabled:true} or {enabled:false}.
+
+### Compatible additions
+GET /api/ready returns 200 with status ready when MongoDB and Redis clients are connected, otherwise 503 with status starting. GET /api/health is unchanged. HTTP and WebSocket browser origins must match PUBLIC_ORIGIN when set.
+
+New completed ball records and commentary events can include commentarySource equal to gemini or mock. Missing source means unverified. An empty commentary string uses the local live score until an update arrives.

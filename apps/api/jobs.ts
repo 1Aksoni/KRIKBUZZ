@@ -67,6 +67,8 @@ export async function processBatch(force = false) {
     .lean();
   if (!balls.length) return;
   try {
+    const commentarySource =
+      process.env.AI_PROVIDER === "mock" ? "mock" : "gemini";
     const lines = await compose(balls);
     for (const [i, { seq }] of balls.entries()) {
       const commentary = lines[i];
@@ -75,6 +77,7 @@ export async function processBatch(force = false) {
         {
           $set: {
             commentary,
+            commentarySource,
             commentaryStatus: "complete",
             commentaryAt: Date.now(),
           },
@@ -82,7 +85,12 @@ export async function processBatch(force = false) {
         },
       );
       if (saved.modifiedCount)
-        await publish({ type: "commentary", seq, commentary });
+        await publish({
+          type: "commentary",
+          seq,
+          commentary,
+          commentarySource,
+        });
     }
   } catch (error) {
     const wait = Math.max(
