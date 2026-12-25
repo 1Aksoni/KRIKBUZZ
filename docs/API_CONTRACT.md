@@ -187,3 +187,5 @@ Optional Bearer routes under /api/matches/demo/alerts support GET for the public
 GET /api/ready returns 200 with status ready when MongoDB and Redis clients are connected, otherwise 503 with status starting. GET /api/health is unchanged. HTTP and WebSocket browser origins must match PUBLIC_ORIGIN when set.
 
 New completed ball records and commentary events can include commentarySource equal to gemini or mock. Missing source means unverified. An empty commentary string uses the local live score until an update arrives.
+
+GET /api/ready keeps its JSON shape. X-Server-Time reports server epoch milliseconds, X-Commentary-Batch-Size the normal batch target and X-Gemini-Cooldown-Ms the remaining locally known provider pause. Live ball payloads may include committedAt (writer clock after commit). History still uses the original generation time. Load acceptance always uses time through receipt.

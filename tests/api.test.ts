@@ -143,7 +143,31 @@ test("match integration", async () => {
     await State.updateOne({ key: "demo" }, { due: 0 });
     await publish((await tick("1"))!);
   }
-  for (let i = 0; i < 11; i++) await one();
+  // A caught-up viewer consumes committed Redis payloads directly. Lose
+  // one publish, then verify the next event replays both deliveries once.
+  const live: number[] = [];
+  const viewer = new WebSocket(url + 0);
+  viewer.on("message", (raw) => live.push(JSON.parse(raw.toString()).seq));
+  await expect.poll(() => live.length).toBe(1);
+  const reads = vi.spyOn(Balls, "find");
+  try {
+    await one();
+    await expect.poll(() => live.length).toBe(2);
+    expect(reads).not.toHaveBeenCalled();
+    await State.updateOne({ key: "demo" }, { due: 0 });
+    const missed = await tick("1");
+    await one();
+    await expect.poll(() => live.length).toBe(4);
+    expect(reads).toHaveBeenCalledTimes(1);
+    await publish(missed!);
+    await one();
+    await expect.poll(() => live.length).toBe(5);
+    expect(live).toEqual([1, 2, 3, 4, 5]);
+  } finally {
+    reads.mockRestore();
+    viewer.close();
+  }
+  for (let i = 0; i < 7; i++) await one();
   const stored = await Balls.findOne({ seq: 12 }).orFail();
   expect(stored.players?.batter).toBeTruthy();
   expect(
@@ -353,6 +377,40 @@ test("match integration", async () => {
   } finally {
     send.mockRestore();
     vi.unstubAllEnvs();
+  }
+  // Finish the prior fixture, then exercise a 100-delivery isolated backlog.
+  await processBatch(true);
+  const start = (await state()).score;
+  let score = start;
+  const rows = Array.from({ length: 100 }, () => {
+    const ball = delivery(score, "4");
+    score = ball.score;
+    return ball;
+  });
+  await Balls.insertMany(rows);
+  const window = { seq: { $gt: start.seq } };
+  const writes = vi.spyOn(Balls, "bulkWrite");
+  try {
+    await processBatch(true);
+    expect(writes).toHaveBeenCalledTimes(1);
+    for (const seq of [start.seq + 1, start.seq + 100]) {
+      expect(await Balls.findOne({ seq })).toMatchObject({
+        commentaryStatus: "complete",
+        commentarySource: "mock",
+      });
+    }
+    for (let i = 0; i < 4; i++) await processBatch(true);
+    expect(
+      await Balls.countDocuments({
+        ...window,
+        attempts: 1,
+        commentaryStatus: "complete",
+        commentarySource: "mock",
+      }),
+    ).toBe(100);
+    expect(writes).toHaveBeenCalledTimes(5);
+  } finally {
+    writes.mockRestore();
   }
   redis.disconnect();
   await mongoose.disconnect();

@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { Balls, publish, redis } from "./store";
-import { askModel, compose, cooldown } from "./ai";
+import { askModel, compose } from "./ai";
+import { cooldown, providerPaused, batchSize, batchLimit } from "./quota";
 
 // A lease is stored on the same document as the immutable delivery.
 // A late provider response cannot overwrite a subsequent owner's result.
@@ -23,30 +24,33 @@ export async function hydrate() {
   });
 }
 export async function processBatch(force = false) {
-  if (cooldown()) return;
+  if (await providerPaused()) return;
   const now = Date.now();
   const eligible = {
     commentaryStatus: { $in: ["pending", "processing", "retry"] as const },
     dueAt: { $lte: now },
   };
   // Split capacity between the oldest gaps and the current feed.
+  const half = Math.min(batchSize, batchLimit / 2);
   const oldest = await Balls.find(eligible)
     .sort({ seq: 1 })
-    .limit(6)
+    .limit(half)
     .select("seq time")
     .lean();
   const latest =
-    oldest.length === 6
-      ? await Balls.find({ ...eligible, seq: { $gt: oldest[5].seq } })
+    oldest.length === half
+      ? await Balls.find({ ...eligible, seq: { $gt: oldest[half - 1].seq } })
           .sort({ seq: -1 })
-          .limit(6)
+          .limit(half)
           .select("seq time")
           .lean()
       : [];
   const pending = [...oldest, ...latest];
   if (
     !pending.length ||
-    (!force && pending.length < 6 && now - pending[0].time < 12000)
+    (!force &&
+      pending.length < batchSize &&
+      now - pending[0].time < batchSize * 2500)
   )
     return;
   const gate = "krik:commentary:" + mongoose.connection.name;
@@ -70,27 +74,49 @@ export async function processBatch(force = false) {
     const commentarySource =
       process.env.AI_PROVIDER === "mock" ? "mock" : "gemini";
     const lines = await compose(balls);
-    for (const [i, { seq }] of balls.entries()) {
-      const commentary = lines[i];
-      const saved = await Balls.updateOne(
-        { seq, lease },
-        {
-          $set: {
-            commentary,
-            commentarySource,
-            commentaryStatus: "complete",
-            commentaryAt: Date.now(),
+    // One database round trip per batch. Only broadcast rows still owned
+    // by this lease, even when a slow response outlives its claim.
+    const commentaryAt = Date.now();
+    const updates = balls.map(({ seq }, i) => ({
+      seq,
+      commentary: lines[i],
+      commentarySource,
+    }));
+    const saved = await Balls.bulkWrite(
+      updates.map(({ seq, commentary }) => ({
+        updateOne: {
+          filter: { seq, lease },
+          update: {
+            $set: {
+              commentary,
+              commentarySource,
+              commentaryStatus: "complete",
+              commentaryAt,
+              commentaryBatch: lease,
+            },
+            $unset: { lease: 1 },
           },
-          $unset: { lease: 1 },
         },
+      })),
+    );
+    if (saved.modifiedCount === updates.length) {
+      await Promise.all(
+        updates.map((row) => publish({ type: "commentary", ...row })),
       );
-      if (saved.modifiedCount)
-        await publish({
-          type: "commentary",
-          seq,
-          commentary,
-          commentarySource,
-        });
+    } else {
+      // If a lease expired mid-batch, re-check ownership using a unique
+      // completion marker before announcing the successful subset.
+      const owned = await Balls.find({
+        seq: { $in: updates.map((row) => row.seq) },
+        commentaryBatch: lease,
+      })
+        .select("seq commentary")
+        .lean();
+      await Promise.all(
+        owned.map(({ seq, commentary }) =>
+          publish({ type: "commentary", seq, commentary, commentarySource }),
+        ),
+      );
     }
   } catch (error) {
     const wait = Math.max(
@@ -100,8 +126,7 @@ export async function processBatch(force = false) {
         3000 * 2 ** Math.min(11, Math.max(...balls.map((b) => b.attempts))),
       ),
     );
-    if (cooldown() && !force)
-      await redis.set(gate, "1", "PX", Math.max(1, Math.ceil(cooldown())));
+
     await Balls.updateMany(
       { lease },
       {
@@ -136,14 +161,14 @@ export function startJobs() {
     } catch {
       console.warn("Commentary worker temporarily unavailable");
     }
-    setTimeout(run, 1000);
+    setTimeout(run, Math.max(1000, Math.min(60000, cooldown())));
   }
   void run();
 }
 
 // The unique closing delivery is also the durable summary job.
 export async function processSummary() {
-  if (cooldown()) return;
+  if (await providerPaused()) return;
   const summaryLease = crypto.randomUUID();
   const last = await Balls.findOneAndUpdate(
     { summaryDue: { $lte: Date.now() }, highlights: { $exists: false } },

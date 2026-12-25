@@ -2,13 +2,18 @@ import { normalize, playerAnswers, refusal } from "./questions";
 import { playText, type Ball } from "../../packages/shared";
 import { Balls } from "./store";
 import { z } from "zod";
+import {
+  batchLimit,
+  cooldown,
+  pauseProvider,
+  providerPaused,
+  retryMs,
+} from "./quota";
 let active = 0;
-let resumeCommentary = 0;
-export const cooldown = () => Math.max(0, resumeCommentary - Date.now());
 const selection = z
   .array(z.array(z.int().min(0).max(3)).min(1).max(2))
   .min(1)
-  .max(12);
+  .max(batchLimit);
 
 export async function askModel(task: string, data: unknown, batch = false) {
   if (active >= 8) throw Error("busy");
@@ -28,6 +33,7 @@ export async function askModel(task: string, data: unknown, batch = false) {
     }
     const key = process.env.GEMINI_API_KEY;
     if (process.env.AI_PROVIDER !== "gemini" || !key) throw Error("AI offline");
+    if (await providerPaused()) throw Error("Gemini cooldown");
     const model = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
     const size = Array.isArray(data) ? data.length : 1;
     const moderate = task.startsWith("Moderate");
@@ -57,7 +63,7 @@ export async function askModel(task: string, data: unknown, batch = false) {
               { role: "user", parts: [{ text: JSON.stringify(data) }] },
             ],
             generationConfig: {
-              maxOutputTokens: 256,
+              maxOutputTokens: batch ? Math.max(256, size * 16) : 256,
               ...(batch
                 ? {
                     responseMimeType: "application/json",
@@ -99,16 +105,23 @@ export async function askModel(task: string, data: unknown, batch = false) {
       const delay = body?.error?.details?.find(
         (d: { retryDelay?: string }) => d.retryDelay,
       )?.retryDelay;
-      const seconds = Math.max(
-        6,
-        parseFloat(delay) || Number(r.headers.get("Retry-After")) || 60,
-      );
-      resumeCommentary = Date.now() + seconds * 1000;
-      throw Error(
-        "Gemini HTTP 429 quota exceeded. Pausing commentary for " +
-          seconds +
-          "s",
-      );
+      const ms = retryMs(r.headers.get("Retry-After"), delay);
+      const violations =
+        body?.error?.details?.flatMap(
+          (d: { violations?: { quotaId?: string }[] }) => d.violations || [],
+        ) || [];
+      const period = violations.some((d: { quotaId?: string }) =>
+        /perday/i.test(d.quotaId || ""),
+      )
+        ? "daily"
+        : violations.some((d: { quotaId?: string }) =>
+              /perminute/i.test(d.quotaId || ""),
+            )
+          ? "minute"
+          : "unknown";
+      console.warn("Gemini HTTP 429", { period, retryMs: ms });
+      await pauseProvider(ms);
+      throw Error("Gemini HTTP 429, retry in " + ms + " ms");
     }
     if (!r.ok) throw Error("Gemini request failed: " + r.status);
     const candidate = (await r.json()).candidates?.[0];

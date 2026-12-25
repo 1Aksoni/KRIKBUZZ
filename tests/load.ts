@@ -10,6 +10,22 @@ async function snapshot() {
   if (!r.ok) throw Error("Match unavailable");
   return Number((await r.json())[0].score.seq);
 }
+// Report clock uncertainty without subtracting it from the acceptance metric.
+const probes = [];
+for (let i = 0; i < 3; i++) {
+  const sent = Date.now();
+  const res = await fetch(targets[0] + "/api/ready");
+  const received = Date.now();
+  await res.text();
+  const server = Number(res.headers.get("X-Server-Time"));
+  if (server)
+    probes.push({
+      rttMs: received - sent,
+      serverMinusClientMs: server - (sent + received) / 2,
+    });
+}
+const clock = probes.sort((a, b) => a.rttMs - b.rttMs)[0];
+const writes = new Map<number, number>();
 const start = await snapshot();
 const times: number[] = [];
 let duplicates = 0,
@@ -48,7 +64,10 @@ function round(since: number, through: number, replayEnd = 0) {
             }
             seq = b.seq;
             if (replayEnd && seq <= replayEnd) replayed++;
-            if (!replayEnd && seq > since + 1) times.push(Date.now() - b.time);
+            if (!replayEnd && seq > since + 1) {
+              times.push(Date.now() - b.time);
+              if (b.committedAt) writes.set(seq, b.committedAt - b.time);
+            }
             if (seq === through) {
               ws.close();
               resolve();
@@ -65,6 +84,8 @@ await round(cursor, cursor + 3, cursor + 2);
 clearTimeout(deadline);
 times.sort((a, b) => a - b);
 console.log({
+  clock,
+  writeMs: [...writes.values()],
   clients: 50,
   targets: targets.length,
   samples: times.length,

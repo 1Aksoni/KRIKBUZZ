@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import mongoose, { Schema, model } from "mongoose";
 import { Redis } from "ioredis";
 import {
+  buckets,
   delivery,
   initial,
   points,
@@ -50,6 +51,7 @@ export type StoredBall = Ball & {
   dueAt: number;
   lease?: string;
   commentaryAt?: number;
+  commentaryBatch?: string;
   summaryDue?: number;
   summaryLease?: string;
   highlights?: string[];
@@ -60,6 +62,7 @@ const schema = new Schema<StoredBall>({
   dueAt: { type: Number, default: 0 },
   lease: { type: String, select: false },
   commentaryAt: Number,
+  commentaryBatch: { type: String, select: false },
   summaryDue: Number,
   summaryLease: { type: String, select: false },
   highlights: { type: [String], default: undefined },
@@ -114,36 +117,59 @@ export async function tick(outcome: Outcome) {
     const doc = await state().session(session);
     if (doc.due > Date.now()) return;
     const ball = delivery(doc.score, outcome);
-    doc.score = ball.score;
-    doc.due = ball.time + 2000;
-    await doc.save({ session });
-    await new Balls({
-      ...ball,
-      summaryDue: ball.score.ended ? 0 : undefined,
-    }).save({ session });
-    await settle(ball, session);
+    // MongoDB 8 sends all writes in one request. Updating State first
+    // preserves write conflicts with competing writers and prediction locks.
+    try {
+      await mongoose.connection.bulkWrite<
+        Record<string, mongoose.mongo.Document>
+      >(
+        [
+          {
+            model: State.modelName,
+            name: "updateOne",
+            filter: { _id: doc._id },
+            update: { $set: { score: ball.score, due: ball.time + 2000 } },
+          },
+          {
+            model: Balls.modelName,
+            name: "insertOne",
+            document: {
+              ...ball,
+              summaryDue: ball.score.ended ? 0 : undefined,
+            },
+          },
+          ...settlements(ball),
+        ],
+        { session },
+      );
+    } catch (error) {
+      // Client bulkWrite wraps the server error. Expose its transaction
+      // label so withTransaction retries the entire read/compute/write.
+      if (
+        error instanceof Error &&
+        error.cause instanceof mongoose.mongo.MongoError &&
+        error.cause.hasErrorLabel("TransientTransactionError")
+      )
+        throw error.cause;
+      throw error;
+    }
     return ball;
   });
 }
 
+// Three disjoint indexed updates regardless of how many fans predicted.
+function settlements(ball: Ball) {
+  if (!ball.complete) return [];
+  const { cycle, innings } = ball.score;
+  return buckets.map((bucket) => ({
+    model: Picks.modelName,
+    name: "updateMany" as const,
+    filter: { cycle, innings, over: ball.over, bucket, points: null },
+    update: { $set: { points: points(ball.total, bucket) } },
+  }));
+}
+
 export async function settle(ball: Ball, session: mongoose.ClientSession) {
-  if (ball.complete) {
-    const { cycle, innings } = ball.score;
-    const rows = await Picks.find({
-      cycle,
-      innings,
-      over: ball.over,
-      points: null,
-    }).session(session);
-    if (rows.length)
-      await Picks.bulkWrite(
-        rows.map((p) => ({
-          updateOne: {
-            filter: { _id: p._id, points: null },
-            update: { $set: { points: points(ball.total, p.bucket) } },
-          },
-        })),
-        { session },
-      );
-  }
+  const updates = settlements(ball);
+  if (updates.length) await mongoose.connection.bulkWrite(updates, { session });
 }

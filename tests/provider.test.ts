@@ -1,6 +1,8 @@
-import { expect, test, vi } from "vitest";
+import { afterAll, expect, test, vi } from "vitest";
 import { askModel } from "../apps/api/ai";
+import { cooldown, pauseProvider, retryMs } from "../apps/api/quota";
 import { redis } from "../apps/api/store";
+afterAll(() => redis.disconnect());
 test("provider timeout propagates safely", async () => {
   vi.stubEnv("AI_PROVIDER", "gemini");
   vi.stubEnv("GEMINI_API_KEY", crypto.randomUUID());
@@ -14,7 +16,6 @@ test("provider timeout propagates safely", async () => {
   try {
     await expect(askModel("test", "")).rejects.toThrow("timeout");
   } finally {
-    redis.disconnect();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   }
@@ -93,7 +94,20 @@ test("moderation retries a transport timeout once and never retries a rejection"
     vi.unstubAllEnvs();
   }
 });
+test("honours the longest Retry-After and provider delay", () => {
+  expect(retryMs("30", "12.5s")).toBe(30000);
+  expect(
+    retryMs(
+      "Fri, 25 Dec 2026 12:00:00 GMT",
+      "6s",
+      Date.parse("2026-12-25T11:59:00Z"),
+    ),
+  ).toBe(60000);
+  expect(retryMs(null, "79518.5s")).toBe(79518500);
+  expect(retryMs(null, undefined)).toBe(60000);
+});
 test("reports rate limiting and skips the next batch during cooldown", async () => {
+  vi.stubEnv("GEMINI_MODEL", "gemini-3.1-flash-lite");
   vi.stubEnv("AI_PROVIDER", "gemini");
   vi.stubEnv("GEMINI_API_KEY", crypto.randomUUID());
   const send = vi
@@ -107,9 +121,21 @@ test("reports rate limiting and skips the next batch during cooldown", async () 
   vi.stubGlobal("fetch", send);
   try {
     await expect(askModel("Compose", [], true)).rejects.toThrow(
-      "429 quota exceeded. Pausing commentary for 19s",
+      "429, retry in 19000 ms",
     );
-    const { cooldown } = await import("../apps/api/ai");
+    await pauseProvider(6000);
+    await expect(askModel("Moderate", "ok")).rejects.toThrow("cooldown");
+    await expect(askModel("Compose", [], true)).rejects.toThrow("cooldown");
+    // Simulate a second process whose in-memory deadline has expired.
+    const future = Date.now() + 30000;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(future);
+    try {
+      expect(cooldown()).toBe(0);
+      await expect(askModel("Compose", [], true)).rejects.toThrow("cooldown");
+      expect(cooldown()).toBeGreaterThan(17000);
+    } finally {
+      clock.mockRestore();
+    }
     expect(cooldown()).toBeGreaterThan(17000);
     expect(send).toHaveBeenCalledTimes(1);
   } finally {

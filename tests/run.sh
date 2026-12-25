@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -eu
-export RENDER=false
+export RENDER=false COMMENTARY_BATCH_SIZE=12
 export NODE_ENV=test AI_PROVIDER=mock JWT_SECRET="$(openssl rand -hex 32)"
 export REDIS=redis://127.0.0.1:16390 REDIS_CA_FILE="" HOST=127.0.0.1 PUBLIC_ORIGIN=http://127.0.0.1:15173 WRITER=on VITE_API_ORIGIN=""
 log=$(mktemp)

@@ -1,5 +1,5 @@
 # Storage
-MongoDB replica set required. See apps/api/store.ts and auth.ts.
+MongoDB 8+ replica set required for multi-collection bulkWrite. See apps/api/store.ts and auth.ts.
 
 |Model|Data|Indexes|
 |---|---|---|
@@ -18,3 +18,5 @@ Ball.commentaryStatus transitions pending → processing → complete or retry. 
 Innings-ending balls also store summaryDue, an internal summaryLease and eventually highlights[3]. The delivery's seq identifies its recap, scoped to score.cycle and score.innings. A sparse summaryDue index handles recovery, and score.ended + seq supports retrieval. Alert stores user, endpoint and subscription keys, with unique indexes on user and endpoint. Never return subscription credentials to other fans.
 
 The worker writes optional commentarySource alongside commentaryAt in the lease-guarded completion update. Existing records retain their text without retroactive provider attribution. Count timed Gemini completions separately from total completed jobs. The isolated replay fixture in tests/backlog.ts inserts synthetic balls only in an empty test replica set.
+
+The scoring transaction batches the State update, delivery insert and three conditional bucket updates into one command. Only over-ending deliveries include the bucket updates. A hidden commentaryBatch identifier lets the worker confirm which rows its lease completed when ownership changes mid-batch. No historical rewrite is required.

@@ -117,3 +117,8 @@ Render validation now accepts private Key Value endpoints with optional authenti
 
 ## Responsive Ask and Send controls
 The shared form now reserves space for the button and lets the input shrink. Isolated npm test passed 15/15. Split WebKit passed 8/8 including mobile submissions and single-line labels at 320, 768, 1024 and 1464 px. Corrected a status selector and a race in the rejected-session test. Lint and production build passed.
+
+## Public latency and commentary recovery
+Before optimization the public load test reached 1,653/2,796/3,365 ms median/P95/max. Render DNS indicated US West and Atlas reported AWS AP_SOUTH_1. Neither region was changed. Committed Redis events now reach caught-up viewers without a database read. MongoDB 8 batches transactional scoring writes. A concurrency test exposed a nested driver conflict, fixed by propagating the retryable cause. The worker batches commentary persistence and shares Gemini cooldowns through Redis. No attempt to bypass ongoing provider limits.
+
+Isolated npm test passed 16/16, including dropped and repeated publishes, concurrent writers, provider cooldown and 100 mock completions in five batches. Lint, production build and all eight WebKit tests passed. Two local nodes delivered 250 samples to 50 clients at 17/29/29 ms median/P95/max with zero gaps or duplicates and 100/100 replay.

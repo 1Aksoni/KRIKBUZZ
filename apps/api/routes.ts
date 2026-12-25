@@ -13,6 +13,7 @@ import {
   state,
   tick,
 } from "./store";
+import { batchSize, cooldown } from "./quota";
 import { askModel, report } from "./ai";
 import { buckets, predictionTargets } from "../../packages/shared";
 const base = "/api/matches/demo";
@@ -36,7 +37,7 @@ export async function advance() {
   ] as const;
   const ball = await tick(choices[Math.floor(Math.random() * choices.length)]);
   if (ball) {
-    await publish(ball);
+    await publish({ ...ball, committedAt: Date.now() });
     void notifyWicket(ball).catch(() => console.warn("Alerts unavailable"));
     if (ball.complete)
       await publish({ type: "leaderboard", rows: await board() });
@@ -62,6 +63,9 @@ app.get("/api/ready", (_, res) => {
     mongoose.connection.readyState === 1 && redis.status === "ready";
   res
     .set("Cache-Control", "no-store")
+    .set("X-Gemini-Cooldown-Ms", String(cooldown()))
+    .set("X-Commentary-Batch-Size", String(batchSize))
+    .set("X-Server-Time", String(Date.now()))
     .status(ready ? 200 : 503)
     .json({ status: ready ? "ready" : "starting" });
 });
