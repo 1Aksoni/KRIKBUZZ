@@ -114,3 +114,11 @@ test("cloud origin must be exact and secure", () => {
     expect(() => parseOrigin("API", candidate, true)).toThrow();
   }
 });
+
+test("both grounded score alternatives use singular units for a single", () => {
+  const score = delivery(initial(), "1").score;
+  expect(playerAnswers("What is Aarav Sen's score?", [score])).toEqual([
+    "Aarav Sen scored 1 run from 1 ball.",
+    "Aarav Sen — 1 run (1 ball).",
+  ]);
+});

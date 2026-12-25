@@ -108,13 +108,10 @@ export function playerAnswers(
       "Strike rate for " + player.name + " — " + rate + ".",
     ];
   }
+  const runs = player.runs + (player.runs === 1 ? " run" : " runs");
+  const balls = player.balls + (player.balls === 1 ? " ball" : " balls");
   return [
-    player.name +
-      " scored " +
-      player.runs +
-      " runs from " +
-      player.balls +
-      " balls.",
-    player.name + " — " + player.runs + " runs (" + player.balls + " balls).",
+    player.name + " scored " + runs + " from " + balls + ".",
+    player.name + " — " + runs + " (" + balls + ").",
   ];
 }

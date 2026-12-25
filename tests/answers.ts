@@ -51,7 +51,7 @@ try {
     ],
     [
       "What is " + batter.name + "'s score?",
-      [batter.name, batter.runs + " runs"],
+      [batter.name, batter.runs + (batter.runs === 1 ? " run" : " runs")],
     ],
     [
       "What is " + batter.name + "'s strike rate?",

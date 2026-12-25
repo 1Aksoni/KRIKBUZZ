@@ -173,7 +173,7 @@ test("match integration", async () => {
   expect(
     (await post("ask", { question: "What is " + bat.name + "'s score?" })).body
       .answer,
-  ).toContain(bat.runs + " runs");
+  ).toContain(bat.runs + (bat.runs === 1 ? " run" : " runs"));
   const top = Math.max(...saved.card!.batting.map((b) => b.runs));
   expect(
     (await post("ask", { question: "Who is the top scorer?" })).body.answer,
