@@ -9,3 +9,5 @@
 8. At 100,000 fans, per-socket Mongo reads and outbound bandwidth are likely early bottlenecks. Future work could share a per-instance tail cache, reserve Mongo for catch-up, partition by match, materialize rankings and move large settlement batches to idempotent workers. A transactional outbox could close the commit-to-publish crash window. These changes are proposals.
 
 Compare the Live score label on a new delivery with its later AI commentary label. In test mode look for Test commentary. Explain why a historical line with no source has a neutral label. Show how tests/coverage.ts separates completed jobs from timed Gemini results. Ask how a backlog affects measured latency even when all jobs eventually succeed.
+
+For deployment, show /api/ready and two increasing sequence numbers. Explain how a healthy subscriber can report ready while the writer is down. Use tests/proxy.sh for local TLS and npm run verify:split for cross-origin browser checks. Public load still requires approval and a reachable target.

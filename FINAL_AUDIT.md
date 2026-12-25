@@ -1,6 +1,6 @@
 # Krikbuzz Live · Final requirement audit
 
-**Local verification passed. Public verification is blocked.** The owner confirmed there is no public URL. No hosting account was accessed, paid resource created, public site deployed or Git remote pushed. A local Caddy test exercised the production proxy configuration. Public network performance is still unknown.
+**Local verification passed. Public verification is blocked.** No authorized public URL was available for this pass. No hosting account was accessed, paid resource created, public site deployed or Git remote pushed. A local Caddy test exercised the production proxy configuration. Public network performance is still unknown.
 
 ## Contract and mandatory requirements
 
@@ -14,7 +14,7 @@
 | M3 · Evaluator's 50-client public test | Blocked | No public endpoint. Run the authorized external test after deployment. Local timings cannot establish public performance. |
 | M4 · Predictions and live rankings | Verified complete | First-over window, authenticated restoration after refresh, duplicate and concurrent picks, locking on the first delivery including extras, 10/3/0 points, repeat settlement and cycle separation. [Tests](tests/api.test.ts), [browser checks](tests/browser.spec.ts). Incomplete overs do not settle. Leaderboard aggregates across demo cycles. |
 | M5 · Chat and moderation | Verified complete | [Real moderation script](tests/moderation.ts) and [API](apps/api/routes.ts). Confirmed real allow, block, provider failure, persistence, broadcast and throttling. Results below cover selected English examples. Model decisions can vary. |
-| M6a · Grounded nonblocking AI commentary | Verified complete | [Jobs](apps/api/jobs.ts), [provider](apps/api/ai.ts), [coverage probe](tests/coverage.ts). Two 100-ball samples each reached 100% actual provider completion. Retry delays, quota limits and outages can temporarily leave score-only lines. No fallback counted as AI. |
+| M6a · Grounded nonblocking AI commentary | Verified complete | [Jobs](apps/api/jobs.ts), [provider](apps/api/ai.ts), [coverage probe](tests/coverage.ts). The new isolated 100-ball backlog reached 100% recorded Gemini completion. Retry delays, quota limits and outages can temporarily leave score-only lines. No fallback counted as AI. |
 | M6b · Grounded Q&A | Verified complete | [Player facts](apps/api/questions.ts) and [real answer checks](tests/answers.ts). All eight required answers agreed with a stored innings. Rules constrain topics and names. Gemini selects verified wording. Unavailable or unsupported queries are refused. Free-form prompts outside the supported patterns are limited. |
 | M7 · Mobile layout, interaction and state handling | Verified complete | [React app](apps/web/main.tsx) and [WebKit tests](tests/browser.spec.ts). Tested 320px and 360px widths, desktop score visibility, keyboard focus and wrap, Escape, recovery, live region markup, loading and failure. Important announcements are restricted to wickets, over endings and innings endings. |
 | M7 · Physical assistive technology and browser matrix | Implemented but not verified | No manual VoiceOver or TalkBack session. WebKit automation cannot confirm spoken output on every platform. |
@@ -31,7 +31,26 @@
 | Wicket push | Implemented but not verified | [API](apps/api/alerts.ts), [browser controls](apps/web/Alerts.tsx) and service worker. Tested authentication, endpoint rejection, opt-in, simulated wicket send and removal. No real push was sent. Requires VAPID configuration and a consenting device. One endpoint per account. A slow previous fan-out can skip another wicket. |
 | Deployment readiness | Partially complete | [Runbook](docs/DEPLOYMENT.md), [unit file](deploy/krikbuzz.service), [proxy](deploy/Caddyfile). Production build, TLS, WSS, same-origin checks, MongoDB writable primary and Redis PONG confirmed locally. Public DNS, host, certificates, systemd startup on Linux and external performance remain outstanding. |
 
-## Final measured results
+## Current completion pass
+
+No changes to docs/REQUIREMENTS.md. Git already contained the original baseline. Commit ba9e413 preserves the split-host work present at handoff. The isolated baseline passed 11 tests. After e65cb6b and 660385f, npm test passed 12/12 across three files. Lint, production build and Vercel-mode build with an example HTTPS origin passed. No exact local JWT secret or Gemini key appeared in tracked files or either local browser build checked. Vite warned about dependency directives.
+
+npm run verify passed seven WebKit cases and the two-node load check before the singular wording fix. The final npm run verify:split passed all 12 Vitest cases, seven WebKit cases and the two-node load check. The rerun cleared a shell diagnostic from editing the runner during its first execution. Browser tests include authentication focus, Escape, keyboard wrap and small screens. The isolated tests/proxy.sh passed after starting Docker Desktop, including HTTPS health, HTTP 403 and denied socket 401. These are local results.
+
+| Path | Clients | Samples | Median | P95 | Max | Gaps | Duplicates | Replay |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Two processes with Redis | 50 | 250 | 21 ms | 27 ms | 29 ms | 0 | 0 | 100/100 |
+| Split browser and API origins, two processes | 50 | 250 | 21 ms | 31 ms | 35 ms | 0 | 0 | 100/100 |
+| Production writer behind Caddy WSS | 50 | 250 | 76 ms | 679 ms | 680 ms | 0 | 0 | 100/100 |
+
+### Current Gemini checks
+
+- bash tests/real.sh backlog used [100 synthetic deliveries](tests/backlog.ts) inserted together. All 100 had timestamped Gemini results, 0 pending, 0 failed awaiting retry, 24 deliveries retried. Median 62.105 s, P95 82.629 s, maximum 86.232 s including queue time. Three transport timeouts triggered backoff. This sample measures recovery throughput, about 70 balls per minute. A continuous feed needs 30 balls per minute. Sustained daily quota remains unverified. Budget roughly five six-ball calls per minute plus retries, moderation, summaries and questions. See [provider sizing](README.md#provider-budget).
+- [Stored-answer checks](tests/answers.ts) passed 8/8 with eight model selections against cycle 1, seq 100. Three batters tied on 33 runs, two sixes and three fours each. Ben Parks took three wickets. Aarav Sen scored one off two at 50.00. Score 190/10, run rate 14.25. The subsequent singular wording fix passed a new unit test. Live prompts were not repeated for that text-only change.
+- bash tests/real.sh returned 200 for cricket, 422 for abuse, 503 for an invalid credential, then five 200 responses and one 429 for a fresh fan. Six approved messages exactly matched six stored and six broadcast. Nine balls arrived. One provider timeout recovered.
+- Legacy commentary retains its text without a verified source. Earlier reports below predate source tracking. Only new timed Gemini results count toward verifiedGemini. Static and API hosting instructions are in [deployment](docs/DEPLOYMENT.md). Public deployment, external load and physical device checks remain outstanding.
+
+## Earlier recorded results
 
 - npm run lint and npm run build passed. Vite emitted dependency directive warnings.
 - npm run verify passed with 10 Vitest cases in 3 files, 7 WebKit scenarios and the two-process load test. Test database and Redis were isolated. The suite uses a mock AI branch. The separate Gemini probes below used the configured provider.

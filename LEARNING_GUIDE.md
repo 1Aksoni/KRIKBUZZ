@@ -46,3 +46,6 @@ Read processSummary in apps/api/jobs.ts. The terminal ball has the final score a
 
 ## Evidence for commentary
 Why can a queue show 100% completion while verified AI coverage is lower? A legacy line can have unknown provenance and the mock can finish a job. Follow commentarySource from apps/api/jobs.ts through apps/web/live.ts to the label in main.tsx. Compare complete and verifiedGemini in tests/coverage.ts. A missing source preserves historical text without asserting who produced it. What happens if the socket receives commentary first? The client temporarily retains the text and source together by seq, bounded to 40 entries.
+
+## Split hosting
+Why check origin twice? Express handles HTTP preflight in apps/api/origin.ts, while apps/api/hub.ts checks upgrades before accepting sockets. The build embeds VITE_API_ORIGIN, so a server restart cannot change an already built client. Compare tests/run.sh split with tests/proxy.sh. The former exercises cross-origin browser requests and the latter verifies TLS and socket upgrades with an isolated writer. Neither establishes public availability.

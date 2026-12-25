@@ -35,3 +35,6 @@ The writer stores an innings summary job on the closing ball. It runs outside sc
 
 ### Provider attribution
 apps/api/jobs.ts stores the source on completion and publishes it with seq. apps/web/live.ts buffers both text and source when an update beats its delivery. A history replay uses the same fields. apps/web/main.tsx labels only Gemini results as AI. The worker validates provider-selected detail indices and renders them against the corresponding delivery. The model cannot substitute another ball’s score.
+
+### Hosting boundaries
+Caddy can serve the frontend and forward API requests and WebSocket upgrades to one writer. For separate hosts, apps/web/vite.config.ts validates the static API origin and apps/web/live.ts derives the socket scheme. apps/api/origin.ts and hub.ts enforce the exact browser origin. /api/ready checks database client connectivity. Verify seq advancement separately because readiness also succeeds on subscriber-only nodes.

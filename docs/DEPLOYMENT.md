@@ -25,6 +25,14 @@ This is a deployment recipe. No public site has been provisioned. The target is 
 
 ## Local validation
 
-With Docker Desktop on macOS, an active demo API and .env, run npm run build then bash tests/proxy.sh. This uses only loopback port 15443, a disposable Caddy container, a local test CA trusted for this script, and a production-mode subscriber on 14400. The existing writer keeps the match moving. The proxy test checks static HTML, health, rejected origins and WSS. It does not register DNS, request a public certificate or sign into a hosting account.
+With Docker Desktop on macOS, redis-server and a cached or downloadable MongoDB binary, run npm run build then bash tests/proxy.sh. The test uses disposable MongoDB and Redis (16390), loopback port 15443, a disposable Caddy container, a local test CA trusted for this script, and a production-mode writer on 14400. Gemini and push are disabled. The proxy test checks static HTML, health, rejected origins and WSS. It does not register DNS, request a public certificate or sign into a hosting account.
 
 Optional push uses VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT in the private environment file. Keep one stable pair across restarts. See README.md for registration. The feature stays hidden without all three values.
+
+## Separate frontend and API
+
+Use the repository root for both builds. Reserve stable origins before configuring either service. The checked-in render.yaml uses a free plan for testing. Provision an always-on instance with owner approval for a continuous demo. Keep one writer running. Set PUBLIC_ORIGIN to the exact HTTPS frontend origin, supply the database URLs and Gemini key privately, and retain a stable JWT secret. If Redis needs a private CA, mount its certificate and set REDIS_CA_FILE to that path with a rediss URL. Check /api/ready, then confirm that seq increases.
+
+On the static project use vercel.json and set only VITE_API_ORIGIN to the HTTPS API origin without a path. Run npm run build:vercel with that value set. Changing it requires a rebuild. The client derives wss from the same origin. Preview domains need their own matching API configuration. Never allow wildcard origins to accommodate previews.
+
+For authorized external testing substitute the two real origins in `LOAD_ORIGIN=https://scores.example.org LOAD_URL=https://api.example.org npm run load`. Test login and a reconnect in a browser too. Local split tests use HTTP loopback and do not establish external TLS or hosting reliability.

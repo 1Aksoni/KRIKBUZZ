@@ -11,6 +11,10 @@ until grep -q '^mongodb://' "$log"; do
  sleep 1
 done
 export MONGO="$(grep '^mongodb://' "$log" | tail -1)"
+if [[ "${1:-}" == proxy ]]; then
+ KRIK_ISOLATED_PROXY=1 bash tests/proxy.sh
+ exit
+fi
 vitest run tests/*.test.ts
 if [[ "${1:-}" == full || "${1:-}" == split ]]; then
  export MONGO="${MONGO/krik/browser}"

@@ -40,3 +40,7 @@ See [the production runbook](docs/DEPLOYMENT.md) and [final audit](FINAL_AUDIT.m
 Serve apps/web/dist from a static host and forward /api and WebSocket upgrades on /ws to port 4000 on the same origin. Use HTTPS, origin restrictions, edge rate limits, a private Redis and a managed replica set. Compose provisions local databases. The provided Caddy and systemd files target an always-on Linux VM. Keep API clocks synchronized. Monitor disk growth and connection lag. No deployment has been performed.
 
 Read [progress](PROGRESS.md), [walkthrough](docs/WALKTHROUGH.md) and [learning guide](LEARNING_GUIDE.md) before presenting.
+
+For separate hosting, follow [the split deployment instructions](docs/DEPLOYMENT.md#separate-frontend-and-api). Run `npm run verify:split` to check the cross-origin client locally. Only VITE_API_ORIGIN belongs in the static build. The API requires a continuously running writer.
+
+For a repeatable real-provider check, run `bash tests/real.sh backlog` with a configured Gemini key. This spends provider quota on 100 synthetic deliveries in batches and eight questions. The UI identifies verified provider commentary, test output and local score lines separately. Older commentary without a recorded source retains a neutral label.

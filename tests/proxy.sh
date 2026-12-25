@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Docker Desktop on macOS. A local writer must already serve the demo database.
+# Docker Desktop on macOS. Run through bash tests/run.sh proxy.
 set -eu
-export PUBLIC_ORIGIN=https://localhost:15443
-PORT=14400 NODE_ENV=production WRITER=off node --import tsx apps/api/main.ts &
+if [[ "${KRIK_ISOLATED_PROXY:-}" != 1 ]]; then
+  exec bash tests/run.sh proxy
+fi
+export PUBLIC_ORIGIN=https://localhost:15443 GEMINI_API_KEY="" AI_PROVIDER=offline VAPID_PRIVATE_KEY=""
+PORT=14400 NODE_ENV=production WRITER=on node --import tsx apps/api/main.ts &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 proxy=$(docker run --rm -d -p 127.0.0.1:15443:15443 -e SITE=localhost:15443 -e UPSTREAM=host.docker.internal:14400 -e WEB_ROOT=/srv/site -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$PWD/apps/web/dist:/srv/site:ro" caddy:2-alpine)
