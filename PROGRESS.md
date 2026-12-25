@@ -111,3 +111,6 @@ Both Compose containers had exited cleanly. Running `docker compose up -d --wait
 Added Render-only Atlas SRV, Redis Cloud TLS and Gemini startup checks and a read-only deployment probe. Local .env and mandatory endpoints are unchanged. npm run lint, npm run build, Vercel-mode build with a sample Render origin and isolated npm test (14/14) passed. Fixed a test-service teardown race and repeated the tests. Local Caddy readiness, CORS and WSS checks passed with 50 clients at 29/45/48 ms median/P95/max and 100/100 replay. No hosted services provisioned or verified. Follow docs/RENDER.md for account setup.
 
 Split verification passed 7/7 WebKit cases and 50 clients across two local processes with 15/25/28 ms median/P95/max, no gaps or duplicates and 100/100 replay.
+
+## GitHub preparation
+Render validation now accepts private Key Value endpoints with optional authentication and still requires authenticated TLS for public Redis. Isolated npm test passed 15/15 in four files. Lint and production build passed. Public Render connectivity remains unverified.

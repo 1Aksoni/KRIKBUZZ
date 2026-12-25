@@ -5,7 +5,8 @@ Use the repository root for both projects. Keep local .env for Docker. No databa
 ## 1. Prepare the databases
 
 - In MongoDB Atlas create a database user with readWrite on krik. Copy the driver SRV connection string, include /krik before the query and remove local directConnection and replicaSet options. Use a deployment supporting transactions.
-- In Redis Cloud enable [TLS](https://redis.io/docs/latest/operate/rc/security/database-security/tls-ssl/) and copy the TLS hostname, port, username and password. Use a database supporting pub/sub and Lua scripts. If a private CA is required, upload its PEM bundle as a Render secret file named redis_ca.pem and set REDIS_CA_FILE=/etc/secrets/redis_ca.pem. Keep certificate verification enabled.
+- Create [Render Key Value](https://render.com/docs/key-value) in the same workspace and region as the API. Copy its Internal URL into REDIS on the API service. Keep external access disabled and enable internal authentication where possible. Leave REDIS_CA_FILE unset for an internal redis:// URL. The short hostname only resolves inside Render. Keep Docker Redis for local development.
+- Alternatively, in Redis Cloud enable [TLS](https://redis.io/docs/latest/operate/rc/security/database-security/tls-ssl/) and copy the TLS hostname, port, username and password. Use a database supporting pub/sub and Lua scripts. If a private CA is required, upload its PEM bundle as a Render secret file named redis_ca.pem and set REDIS_CA_FILE=/etc/secrets/redis_ca.pem. Keep certificate verification enabled.
 - URL-encode each username and password separately if it contains reserved characters. Choose nearby regions for the API and databases.
 
 ## 2. Configure Render
@@ -18,10 +19,10 @@ Enter these four private service settings, substituting the real values.
 |---|---|
 | PUBLIC_ORIGIN | https://your-project.vercel.app |
 | MONGO | mongodb+srv://USER:PASSWORD@CLUSTER.mongodb.net/krik?retryWrites=true&w=majority |
-| REDIS | rediss://default:PASSWORD@HOST:PORT |
+| REDIS | redis://red-example:6379 (copy the actual Internal URL including any authentication) |
 | GEMINI_API_KEY | Existing Gemini API key |
 
-Use the exact frontend origin without a path. After creating the service, copy all [Render outbound ranges](https://render.com/docs/outbound-ip-addresses) to the [Atlas project IP access list](https://www.mongodb.com/docs/atlas/security/ip-access-list/) and the Redis allowlist if enabled. Retry the deployment if initial connectivity timed out. Check /api/ready on the assigned Render URL. Look for HTTP 200 and status ready.
+Use the exact frontend origin without a path. After creating the service, copy all [Render outbound ranges](https://render.com/docs/outbound-ip-addresses) to the [Atlas project IP access list](https://www.mongodb.com/docs/atlas/security/ip-access-list/) and any external Redis Cloud allowlist if enabled. Retry the deployment if initial connectivity timed out. Check /api/ready on the assigned Render URL. Look for HTTP 200 and status ready.
 
 The Blueprint selects free for testing. [Render Free](https://render.com/docs/free) sleeps after 15 minutes without inbound traffic. Select an always-on plan before a continuous demo. Review Gemini quotas before leaving the writer active. The API requests commentary even without viewers.
 

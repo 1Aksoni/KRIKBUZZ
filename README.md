@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-For Vercel, Render, MongoDB Atlas, Redis Cloud and Gemini follow the [cloud setup guide](docs/RENDER.md).
+For Vercel, Render, MongoDB Atlas, Render Key Value and Gemini follow the [cloud setup guide](docs/RENDER.md).
 
 Two-innings T20 simulation with an India vs Australia demo. Scores are simulated. Use Node 24, npm 11 and Docker Compose.
 

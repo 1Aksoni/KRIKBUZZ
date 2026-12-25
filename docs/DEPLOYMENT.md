@@ -1,6 +1,6 @@
 # Persistent HTTPS hosting
 
-For Vercel, Render, MongoDB Atlas, Redis Cloud and Gemini follow the [cloud setup guide](RENDER.md).
+For Vercel, Render, MongoDB Atlas, Render Key Value and Gemini follow the [cloud setup guide](RENDER.md).
 
 This is a deployment recipe. No public site has been provisioned. The target is one always-on Linux VM with systemd, Caddy 2, Node 24 at /usr/bin/node and npm 11. Serverless request-only functions cannot keep this scheduler and WebSocket hub alive. A second API process can share the same private database services.
 

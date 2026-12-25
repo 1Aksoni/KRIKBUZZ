@@ -34,3 +34,19 @@ test("Render rejects missing database, insecure transport and missing AI configu
     expect(run).not.toThrow(/p%40ss/);
   }
 });
+
+test("Render permits private Key Value with optional auth and rejects public lookalikes", () => {
+  for (const auth of ["", "default:p%40ss@"]) {
+    validateRender({ ...cloud, REDIS: "redis://" + auth + "red-abc123:6379" });
+  }
+  for (const host of [
+    "red-abc123.example.org:6379",
+    "red-abc123:1234",
+    "red-abc123@public.example.org:6379",
+    "red-abc123:6379?host=public.example.org",
+  ]) {
+    expect(() =>
+      validateRender({ ...cloud, REDIS: "redis://" + host }),
+    ).toThrow("REDIS");
+  }
+});

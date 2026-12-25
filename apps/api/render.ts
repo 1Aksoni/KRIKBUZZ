@@ -26,17 +26,22 @@ export function validateRender(env: NodeJS.ProcessEnv) {
     );
   const url = env.REDIS || "";
   const redis = URL.canParse(url) && new URL(url);
+  // Only Render's single-label internal Key Value hostname may use plaintext.
+  const internal =
+    redis &&
+    redis.protocol === "redis:" &&
+    /^red-[a-z0-9]+$/.test(redis.hostname) &&
+    redis.port === "6379";
   if (
     !redis ||
-    redis.protocol !== "rediss:" ||
     !redis.hostname ||
     !redis.port ||
-    !redis.password ||
+    (!internal && (redis.protocol !== "rediss:" || !redis.password)) ||
     redis.search ||
     redis.hash
   )
     throw Error(
-      "Set REDIS to rediss://default:ENCODED_PASSWORD@HOST:PORT with TLS enabled in Redis Cloud.",
+      "Set REDIS to the Render Key Value internal URL or an authenticated rediss:// URL.",
     );
   if (env.AI_PROVIDER !== "gemini" || !env.GEMINI_API_KEY?.trim())
     throw Error("Set AI_PROVIDER=gemini and GEMINI_API_KEY on Render.");
