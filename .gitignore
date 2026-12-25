@@ -28,3 +28,6 @@ mongo-data/
 redis-data/
 *.rdb
 *.aof
+
+.vercel/
+dist-split/

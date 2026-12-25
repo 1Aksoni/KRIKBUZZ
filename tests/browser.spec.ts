@@ -33,7 +33,8 @@ test("failed snapshot and retry", async ({ page }) => {
   await page.addInitScript(() => {
     const onlineFetch = window.fetch.bind(window);
     window.fetch = (url, init) =>
-      String(url) === "/api/matches" && !sessionStorage.getItem("restored")
+      new URL(String(url), location.origin).pathname === "/api/matches" &&
+      !sessionStorage.getItem("restored")
         ? Promise.resolve(Response.json({ error: "down" }, { status: 503 }))
         : onlineFetch(url, init);
   });
@@ -62,9 +63,12 @@ test("login survives refresh and clears on logout or a rejected token", async ({
 }) => {
   const email = crypto.randomUUID() + "@demo.org",
     password = crypto.randomUUID();
-  const signup = await page.request.post(webUrl + "/api/auth/signup", {
-    data: { email, password, name: "Test Fan" },
-  });
+  const signup = await page.request.post(
+    (process.env.VITE_API_ORIGIN || webUrl) + "/api/auth/signup",
+    {
+      data: { email, password, name: "Test Fan" },
+    },
+  );
   expect(signup.ok()).toBeTruthy();
   await page.goto(webUrl);
   const signIn = page.getByRole("button", { name: "Sign in", exact: true });

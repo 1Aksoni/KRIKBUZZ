@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import mongoose, { Schema, model } from "mongoose";
 import { Redis } from "ioredis";
 import {
@@ -8,7 +9,27 @@ import {
   type Score,
   type Outcome,
 } from "../../packages/shared";
-export const redis = new Redis(process.env.REDIS!);
+const redisUrl = process.env.REDIS;
+if (!redisUrl || !URL.canParse(redisUrl) || !/^rediss?:\/\//.test(redisUrl))
+  throw Error("Set REDIS to the Redis connection URI");
+const tls = redisUrl.startsWith("rediss://");
+const caFile = process.env.REDIS_CA_FILE;
+if (caFile && !tls)
+  throw Error("REDIS_CA_FILE requires a rediss:// connection");
+export const redis = new Redis(
+  redisUrl,
+  tls
+    ? {
+        tls: {
+          servername: new URL(redisUrl).hostname,
+          ...(caFile ? { ca: readFileSync(caFile) } : {}),
+        },
+      }
+    : {},
+);
+redis.on("error", () =>
+  console.error("Redis unavailable. Check endpoint, TLS and access settings."),
+);
 export const State = model<{
   key: string;
   score: Score;
@@ -73,7 +94,10 @@ picks.index({ cycle: 1, innings: 1, over: 1, user: 1 }, { unique: true });
 export const Picks = model("Pick", picks);
 export const Chat = model("Chat", new Schema({ name: String, text: String }));
 export async function connect() {
-  await mongoose.connect(process.env.MONGO!);
+  if (!process.env.MONGO)
+    throw Error("Set MONGO to the database connection URI");
+  await mongoose.connect(process.env.MONGO);
+  await redis.ping();
   await Promise.all(mongoose.modelNames().map((k) => mongoose.model(k).init()));
   await State.updateOne(
     { key: "demo" },

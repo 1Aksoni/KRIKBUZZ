@@ -2,6 +2,8 @@ import { create } from "zustand";
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { gap, type Ball, type Score } from "../../packages/shared";
+const backend: string = import.meta.env.VITE_API_ORIGIN || location.origin;
+const socketOrigin = backend.replace(/^http/, "ws");
 export const base = "/matches/demo/";
 type Login = { token: string; name: string };
 const empty: Login = { token: "", name: "" };
@@ -51,12 +53,16 @@ function syncSession(login: Login) {
 }
 session.subscribe(syncSession);
 syncSession(session.getState());
-export async function api(path: string, data?: object) {
+export async function api(
+  path: string,
+  data?: object,
+  method = data ? "POST" : "GET",
+) {
   const { token } = session.getState();
-  const response = await fetch("/api" + path, {
-    method: data ? "POST" : "GET",
+  const response = await fetch(backend + "/api" + path, {
+    method,
     headers: {
-      "Content-Type": "application/json",
+      ...(data ? { "Content-Type": "application/json" } : {}),
       ...(token ? { Authorization: "Bearer " + token } : {}),
     },
     body: JSON.stringify(data),
@@ -95,13 +101,7 @@ export function useStream(score?: Score) {
       timer: number;
     const early = new Map<number, string>();
     function connect() {
-      socket = new WebSocket(
-        (location.protocol === "https:" ? "wss" : "ws") +
-          "://" +
-          location.host +
-          "/ws?matchId=demo&since=" +
-          last,
-      );
+      socket = new WebSocket(socketOrigin + "/ws?matchId=demo&since=" + last);
       socket.onopen = () => {
         live.setState({ status: "Connected" });
         void client.invalidateQueries({ queryKey: ["panel"] });

@@ -9,7 +9,8 @@ export async function hub(server: Server) {
     server,
     path: "/ws",
     maxPayload: 1024,
-    verifyClient: ({ req }: {req: import("node:http").IncomingMessage}) => allowedOrigin(req.headers.origin),
+    verifyClient: ({ req }: { req: import("node:http").IncomingMessage }) =>
+      allowedOrigin(req.headers.origin),
   });
   const sub = redis.duplicate();
   const clients = new Map<WebSocket, () => void>();

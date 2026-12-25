@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -eu
 export NODE_ENV=test AI_PROVIDER=mock JWT_SECRET="$(openssl rand -hex 32)"
-export REDIS=redis://127.0.0.1:16390
+export REDIS=redis://127.0.0.1:16390 REDIS_CA_FILE="" HOST=127.0.0.1 PUBLIC_ORIGIN=http://127.0.0.1:15173 WRITER=on VITE_API_ORIGIN=""
 log=$(mktemp)
 node_modules/.bin/tsx tests/db.ts > "$log" 2>&1 &
 pid=$!
@@ -12,16 +12,23 @@ until grep -q '^mongodb://' "$log"; do
 done
 export MONGO="$(grep '^mongodb://' "$log" | tail -1)"
 vitest run tests/*.test.ts
-if [[ "${1:-}" == full ]]; then
+if [[ "${1:-}" == full || "${1:-}" == split ]]; then
  export MONGO="${MONGO/krik/browser}"
  export PORT=14000 KRIK_API_PORT=14000 KRIK_WEB_URL=http://127.0.0.1:15173 LOAD_URL=http://127.0.0.1:14000,http://127.0.0.1:14001
+ export LOAD_ORIGIN="$KRIK_WEB_URL"
+ output=dist
+ if [[ "$1" == split ]]; then
+   export VITE_API_ORIGIN=http://127.0.0.1:14000
+   output=dist-split
+   NODE_ENV=production vite build apps/web --outDir "$output"
+ fi
  node --import tsx apps/api/main.ts &
  writer=$!
  trap 'kill "$writer" "$pid" 2>/dev/null || true' EXIT
  sleep 2
  PORT=14001 WRITER=off node --import tsx apps/api/main.ts &
  reader=$!
- vite preview apps/web --port 15173 --host 127.0.0.1 --strictPort &
+ vite preview apps/web --outDir "$output" --port 15173 --host 127.0.0.1 --strictPort &
  web=$!
  trap 'kill "$reader" "$writer" "$web" "$pid" 2>/dev/null || true' EXIT
  sleep 3

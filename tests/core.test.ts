@@ -96,3 +96,21 @@ test("first-over window survives the transition and locks on an extra", () => {
     innings: 1,
   });
 });
+
+import { parseOrigin } from "../packages/shared/origin";
+test("cloud origin must be exact and secure", () => {
+  expect(parseOrigin("API", "https://api.example.org/", true)).toBe(
+    "https://api.example.org",
+  );
+  expect(parseOrigin("API", "", false)).toBe("");
+  for (const candidate of [
+    "",
+    "http://localhost:4000",
+    "https://*.example.org",
+    "https://u:p@api.example.org",
+    "https://api.example.org/api",
+    "https://api.example.org?x=1",
+  ]) {
+    expect(() => parseOrigin("API", candidate, true)).toThrow();
+  }
+});

@@ -37,11 +37,7 @@ export function Alerts() {
       } else {
         const sub = await reg.pushManager.getSubscription();
         await sub?.unsubscribe();
-        const res = await fetch("/api" + base + "alerts", {
-          method: "DELETE",
-          headers: { Authorization: "Bearer " + user.token },
-        });
-        if (!res.ok) throw Error();
+        await api(base + "alerts", undefined, "DELETE");
         set("Alerts disabled.");
       }
     } catch {

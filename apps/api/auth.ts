@@ -1,4 +1,4 @@
-import { allowedOrigin } from "./origin";
+import { browserAccess } from "./origin";
 import express, { type RequestHandler } from "express";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
@@ -34,9 +34,8 @@ export async function register(body: unknown, admin = false) {
 }
 export const app = express();
 app.disable("x-powered-by");
+app.use(browserAccess);
 app.use((req, res, next) => {
-  if (!allowedOrigin(req.headers.origin))
-    return res.status(403).json({ error: "Origin denied" });
   if (req.path.startsWith("/api/auth/")) res.set("Cache-Control", "no-store");
   next();
 });

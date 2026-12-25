@@ -57,6 +57,14 @@ async function board() {
     { $limit: 20 },
   ]);
 }
+app.get("/api/ready", (_, res) => {
+  const ready =
+    mongoose.connection.readyState === 1 && redis.status === "ready";
+  res
+    .set("Cache-Control", "no-store")
+    .status(ready ? 200 : 503)
+    .json({ status: ready ? "ready" : "starting" });
+});
 app.get("/api/matches", async (_, res) =>
   res.json([{ id: "demo", score: (await state()).score }]),
 );

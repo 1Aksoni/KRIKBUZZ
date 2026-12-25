@@ -21,7 +21,7 @@ const server = createServer(app);
 await hub(server);
 server.listen(
   Number(process.env.PORT || 4000),
-  process.env.HOST || "127.0.0.1",
+  process.env.HOST || (process.env.RENDER === "true" ? "0.0.0.0" : "127.0.0.1"),
 );
 if (process.env.WRITER !== "off") {
   startJobs();

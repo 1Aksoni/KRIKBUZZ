@@ -26,7 +26,34 @@ test("match integration", async () => {
   await connect();
   const api = request(app),
     path = "/api/matches/demo/";
-  await api.get("/api/health").expect(200);
+  await api.get("/api/health").expect(200, { status: "ok" });
+  await api.get("/api/ready").expect(200, { status: "ready" });
+  const origin = process.env.PUBLIC_ORIGIN!;
+  await api
+    .options(path + "chat")
+    .set("Origin", origin)
+    .set("Access-Control-Request-Method", "POST")
+    .set("Access-Control-Request-Headers", "authorization,content-type")
+    .expect(204)
+    .expect("Access-Control-Allow-Origin", origin)
+    .expect("Access-Control-Allow-Headers", /Authorization/)
+    .expect("Access-Control-Allow-Methods", /DELETE/);
+  await api
+    .get("/api/matches")
+    .set("Origin", origin)
+    .expect("Access-Control-Allow-Origin", origin)
+    .expect(200);
+  await api
+    .post(path + "chat")
+    .set("Origin", origin)
+    .expect(401)
+    .expect("Access-Control-Allow-Origin", origin);
+  const denied = await api
+    .options(path + "chat")
+    .set("Origin", "https://evil.example")
+    .expect(403);
+  expect(denied.headers["access-control-allow-origin"]).toBeUndefined();
+  await api.get("/api/matches").set("Origin", "null").expect(403);
   const data = {
     email: crypto.randomUUID() + "@test.com",
     password: crypto.randomUUID(),
@@ -98,6 +125,11 @@ test("match integration", async () => {
     });
     return socket;
   }
+  const rejected = new WebSocket(url + 0, { origin: "https://evil.example" });
+  const [error] = await new Promise<[Error]>((resolve) =>
+    rejected.once("error", (e) => resolve([e])),
+  );
+  expect(error.message).toMatch(/401|403/);
   const ws = open(0);
   await once(ws, "message");
   await post("chat", { text: "abuse" }).expect(422);

@@ -29,7 +29,7 @@ function round(since: number, through: number, replayEnd = 0) {
           let seq = since;
           const ws = new WebSocket(
             root.replace(/^http/, "ws") + "/ws?matchId=demo&since=" + since,
-            { origin: root },
+            { origin: process.env.LOAD_ORIGIN || root },
           );
           ws.on("error", reject);
           ws.on("close", () => {
