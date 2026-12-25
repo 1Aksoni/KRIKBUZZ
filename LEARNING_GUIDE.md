@@ -49,3 +49,6 @@ Why can a queue show 100% completion while verified AI coverage is lower? A lega
 
 ## Split hosting
 Why check origin twice? Express handles HTTP preflight in apps/api/origin.ts, while apps/api/hub.ts checks upgrades before accepting sockets. The build embeds VITE_API_ORIGIN, so a server restart cannot change an already built client. Compare tests/run.sh split with tests/proxy.sh. The former exercises cross-origin browser requests and the latter verifies TLS and socket upgrades with an isolated writer. Neither establishes public availability.
+
+## Cloud configuration
+Why is VITE_API_ORIGIN public? Vite substitutes it into the browser build. The database URLs and Gemini key stay in Render's process environment. apps/api/render.ts checks the connection formats before Redis initialization. The separate check in tests/cloud.ts supplies the expected browser origin to HTTPS and WSS, then checks the score sequence. Why observe two deliveries? The readiness endpoint can return 200 even when the writer is disabled.

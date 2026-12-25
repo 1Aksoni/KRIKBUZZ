@@ -1,5 +1,7 @@
 # Persistent HTTPS hosting
 
+For Vercel, Render, MongoDB Atlas, Redis Cloud and Gemini follow the [cloud setup guide](RENDER.md).
+
 This is a deployment recipe. No public site has been provisioned. The target is one always-on Linux VM with systemd, Caddy 2, Node 24 at /usr/bin/node and npm 11. Serverless request-only functions cannot keep this scheduler and WebSocket hub alive. A second API process can share the same private database services.
 
 1. On an authorized VM, create an unprivileged krikbuzz user. Put a clean checkout in /srv/krikbuzz. Keep the project root free of .env files. From there run npm ci --include=dev and npm run build as the build user. The API uses the installed tsx loader at runtime. Allow the caddy user to traverse parent directories and read only public build assets under apps/web/dist. The proxy file root never includes the source or secrets.

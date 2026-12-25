@@ -17,4 +17,5 @@ curl --cacert "$NODE_EXTRA_CA_CERTS" -fsS "$PUBLIC_ORIGIN/" | grep 'id="root"'
 curl --cacert "$NODE_EXTRA_CA_CERTS" -fsS "$PUBLIC_ORIGIN/api/health"
 test "$(curl --cacert "$NODE_EXTRA_CA_CERTS" -s -o /dev/null -w '%{http_code}' -H 'Origin: https://other.invalid' "$PUBLIC_ORIGIN/api/health")" = 403
 node --input-type=module -e 'import WS from "ws"; const ws=new WS("wss://localhost:15443/ws?matchId=demo",{origin:"https://other.invalid"});ws.on("open",()=>process.exit(1));ws.on("unexpected-response",(_,r)=>{console.log("Denied socket",r.statusCode);process.exit(r.statusCode===401||r.statusCode===403?0:1)})'
+npm run check:cloud -- "$PUBLIC_ORIGIN" "$PUBLIC_ORIGIN"
 LOAD_URL="$PUBLIC_ORIGIN" npm run load

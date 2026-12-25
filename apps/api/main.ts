@@ -1,4 +1,5 @@
 import "dotenv/config";
+import "./render";
 import { createServer } from "node:http";
 import { app, advance } from "./routes";
 import { register } from "./auth";

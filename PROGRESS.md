@@ -102,3 +102,12 @@ The isolated 100-ball recovery run reached 100 verified Gemini results with 24 r
 The production proxy test previously depended on a running demo database. tests/proxy.sh now starts a production writer through the disposable test harness with notifications and provider traffic disabled. Docker Desktop initially had no socket. After startup Caddy passed local HTTPS, rejected cross-origin requests and delivered 250 timed WSS samples with 680 ms maximum. Documented both Caddy and split hosting. The initial split test reported an EOF diagnostic after the load run because tests/run.sh changed while executing. Repeated with the final script.
 
 Final npm run verify:split exited cleanly with 12 Vitest and seven WebKit cases plus 50 clients, 21/31/35 ms median/P95/max, 100/100 replay, zero gaps and duplicates. FINAL_AUDIT.md separates current evidence from previous runs. Public verification awaits a target and approval.
+
+## Local API startup recovery
+
+Both Compose containers had exited cleanly. Running `docker compose up -d --wait --no-recreate` restored them with existing data. MongoDB reported a writable primary, Redis returned PONG and /api/ready returned ready during a temporary WRITER=off startup. Isolated npm test passed 12/12 in three files.
+
+## Vercel and Render
+Added Render-only Atlas SRV, Redis Cloud TLS and Gemini startup checks and a read-only deployment probe. Local .env and mandatory endpoints are unchanged. npm run lint, npm run build, Vercel-mode build with a sample Render origin and isolated npm test (14/14) passed. Fixed a test-service teardown race and repeated the tests. Local Caddy readiness, CORS and WSS checks passed with 50 clients at 29/45/48 ms median/P95/max and 100/100 replay. No hosted services provisioned or verified. Follow docs/RENDER.md for account setup.
+
+Split verification passed 7/7 WebKit cases and 50 clients across two local processes with 15/25/28 ms median/P95/max, no gaps or duplicates and 100/100 replay.

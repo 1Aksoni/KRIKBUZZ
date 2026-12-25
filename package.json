@@ -17,7 +17,8 @@
     "start": "node --import tsx apps/api/main.ts",
     "typecheck": "tsc --noEmit",
     "build:vercel": "npm run typecheck && vite build apps/web --mode vercel",
-    "verify:split": "bash tests/run.sh split"
+    "verify:split": "bash tests/run.sh split",
+    "check:cloud": "node --import tsx tests/cloud.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.9",
