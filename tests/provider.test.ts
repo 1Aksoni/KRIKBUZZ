@@ -55,7 +55,7 @@ test("Gemini sends server credentials and parses only completed output", async (
     expect(await askModel("Moderate", "good game")).toBe("ALLOW");
     const [url, options] = send.mock.calls[0];
     expect(url).toBe(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
     );
     expect(options.headers["x-goog-api-key"]).toBe(key);
     expect(JSON.parse(options.body).contents[0].parts[0].text).toBe(
@@ -124,6 +124,16 @@ test("reports rate limiting and skips the next batch during cooldown", async () 
       "429, retry in 19000 ms",
     );
     await pauseProvider(6000);
+    send.mockResolvedValueOnce(
+      Response.json({
+        candidates: [
+          { finishReason: "STOP", content: { parts: [{ text: "ALLOW" }] } },
+        ],
+      }),
+    );
+    expect(await askModel("Moderate", "nice shot")).toBe("ALLOW");
+    expect(send.mock.calls[1][0]).toContain("gemini-3.5-flash-lite");
+    vi.stubEnv("GEMINI_MODERATION_MODEL", "gemini-3.1-flash-lite");
     await expect(askModel("Moderate", "ok")).rejects.toThrow("cooldown");
     await expect(askModel("Compose", [], true)).rejects.toThrow("cooldown");
     // Simulate a second process whose in-memory deadline has expired.
@@ -137,7 +147,7 @@ test("reports rate limiting and skips the next batch during cooldown", async () 
       clock.mockRestore();
     }
     expect(cooldown()).toBeGreaterThan(17000);
-    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(2);
   } finally {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();

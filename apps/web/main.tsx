@@ -156,7 +156,7 @@ function Panel({ ask = false }) {
       set(r.answer || "");
       form.reset();
     } catch (e) {
-      set(String(e));
+      set(e instanceof Error ? e.message : String(e));
     }
   }
   return (

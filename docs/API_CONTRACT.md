@@ -189,3 +189,5 @@ GET /api/ready returns 200 with status ready when MongoDB and Redis clients are 
 New completed ball records and commentary events can include commentarySource equal to gemini or mock. Missing source means unverified. An empty commentary string uses the local live score until an update arrives.
 
 GET /api/ready keeps its JSON shape. X-Server-Time reports server epoch milliseconds, X-Commentary-Batch-Size the normal batch target and X-Gemini-Cooldown-Ms the remaining locally known provider pause. Live ball payloads may include committedAt (writer clock after commit). History still uses the original generation time. Load acceptance always uses time through receipt.
+
+GET /api/ready includes X-Moderation-Cooldown-Ms for the locally known chat model pause. A zero value does not guarantee provider availability. A chat moderation outage returns 503 with a message explaining that the draft was not sent. Retry-After gives seconds when a provider deadline is known. Abuse remains 422 and the per-user throttle remains 429.

@@ -133,7 +133,10 @@ test("match integration", async () => {
   const ws = open(0);
   await once(ws, "message");
   await post("chat", { text: "abuse" }).expect(422);
-  await post("chat", { text: "failure" }).expect(503);
+  const failure = await post("chat", { text: "failure" }).expect(503);
+  expect(failure.body.error).toContain(
+    "Chat moderation is temporarily unavailable",
+  );
   for (let i = 0; i < 3; i++) await post("chat", { text: "hey" }).expect(200);
   await post("chat", { text: "hey" }).expect(429);
   expect(chat).toBe(true);

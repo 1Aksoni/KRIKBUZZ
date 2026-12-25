@@ -4,6 +4,8 @@ import { Balls } from "./store";
 import { z } from "zod";
 import {
   batchLimit,
+  mainModel,
+  moderationModel,
   cooldown,
   pauseProvider,
   providerPaused,
@@ -33,10 +35,11 @@ export async function askModel(task: string, data: unknown, batch = false) {
     }
     const key = process.env.GEMINI_API_KEY;
     if (process.env.AI_PROVIDER !== "gemini" || !key) throw Error("AI offline");
-    if (await providerPaused()) throw Error("Gemini cooldown");
-    const model = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
+
     const size = Array.isArray(data) ? data.length : 1;
     const moderate = task.startsWith("Moderate");
+    const model = moderate ? moderationModel() : mainModel();
+    if (await providerPaused(model)) throw Error("Gemini cooldown");
     const request = () =>
       fetch(
         "https://generativelanguage.googleapis.com/v1beta/models/" +
@@ -93,7 +96,7 @@ export async function askModel(task: string, data: unknown, batch = false) {
     const r = await request().catch((error: unknown) => {
       if (
         moderate &&
-        !cooldown() &&
+        !cooldown(model) &&
         error instanceof Error &&
         error.name === "TimeoutError"
       )
@@ -119,8 +122,8 @@ export async function askModel(task: string, data: unknown, batch = false) {
             )
           ? "minute"
           : "unknown";
-      console.warn("Gemini HTTP 429", { period, retryMs: ms });
-      await pauseProvider(ms);
+      console.warn("Gemini HTTP 429", { model, period, retryMs: ms });
+      await pauseProvider(ms, model);
       throw Error("Gemini HTTP 429, retry in " + ms + " ms");
     }
     if (!r.ok) throw Error("Gemini request failed: " + r.status);

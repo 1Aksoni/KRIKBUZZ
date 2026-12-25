@@ -21,6 +21,12 @@ test("mobile fan", async ({ browser }) => {
   await page.getByLabel("Question", { exact: true }).fill("What is the score?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(page.locator("#ask > [role=status]")).toContainText("runs");
+  await page.getByLabel("Message").fill("failure");
+  await page.getByText("Send", { exact: true }).click();
+  await expect(page.locator("#chat > [role=status]")).toHaveText(
+    "Message not sent. Chat moderation is temporarily unavailable. Try again shortly.",
+  );
+  await expect(page.getByLabel("Message")).toHaveValue("failure");
   const text = crypto.randomUUID();
   await page.getByLabel("Message").fill(text);
   await page.getByText("Send", { exact: true }).click();

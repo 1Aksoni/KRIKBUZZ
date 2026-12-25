@@ -7,6 +7,7 @@ import request from "supertest";
 import WebSocket from "ws";
 import { app } from "../apps/api/routes";
 import { hub } from "../apps/api/hub";
+import { mainModel, moderationModel, pauseProvider } from "../apps/api/quota";
 import { Chat, connect, redis, publish, tick } from "../apps/api/store";
 
 if (
@@ -17,6 +18,8 @@ if (
 )
   throw Error("Use isolated test runner with real Gemini");
 await connect();
+if (mainModel() !== moderationModel()) await pauseProvider(120000);
+console.log("Testing moderation with", moderationModel());
 const server = createServer(app);
 const close = await hub(server);
 server.listen(0, "127.0.0.1");

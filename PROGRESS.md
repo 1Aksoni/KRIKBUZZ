@@ -125,3 +125,6 @@ Isolated npm test passed 16/16, including dropped and repeated publishes, concur
 
 ## Public rollout of a7841cd
 The deployed API exposed the new timing headers. Public 50-client runs measured 627/637/1324, 626/635/933 and 631/644/650 ms median/P95/max. Two of three passed the strict one-second gate. All replayed 100/100 with no gaps or duplicates. Mobile WebKit showed consecutive updates. At seq 640 the queue had 322 timed Gemini completions, 313 pending and five retries. The active cooldown survived restart and the next attempt is due around December 26, 2026 at 13:30 IST. Actual post-reset capacity remains unverified. No paid services or region changes.
+
+## Fan chat during commentary cooldown
+The public chat read succeeded while the shared model deadline blocked new submissions. Configured Gemini 3.5 Flash-Lite for moderation using the existing API key. The real isolated moderation run with commentary paused returned 200 for cricket, 422 for abuse, 503 for an invalid key and five 200 responses followed by 429. Only the six approved messages persisted and broadcast. Five deliveries arrived. A moderation outage now keeps the draft and displays a retry message. npm test passed 16/16, WebKit 8/8, lint and build passed. Two-node 50-client test measured 12/14/15 ms median/P95/max, no gaps or duplicates and 100/100 replay.

@@ -40,3 +40,5 @@ LOAD_URL=https://your-api.onrender.com LOAD_ORIGIN=https://your-project.vercel.a
 ```
 
 If HTTP returns 403 or the socket is denied, compare the browser origin with PUBLIC_ORIGIN. If the browser requests /api from Vercel, correct VITE_API_ORIGIN and rebuild. If seq stays fixed, inspect Render logs for Atlas transaction errors and check WRITER. Keep every service credential on Render.
+
+Fan chat uses GEMINI_MODERATION_MODEL (default gemini-3.5-flash-lite) independently of GEMINI_MODEL (default gemini-3.1-flash-lite). Both use the same server-side key. Compare X-Moderation-Cooldown-Ms with X-Gemini-Cooldown-Ms on /api/ready. Never disable moderation to clear a 503. Check model access and project limits if the chat model also returns errors.

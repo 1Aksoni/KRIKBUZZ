@@ -52,3 +52,6 @@ Why check origin twice? Express handles HTTP preflight in apps/api/origin.ts, wh
 
 ## Cloud configuration
 Why is VITE_API_ORIGIN public? Vite substitutes it into the browser build. The database URLs and Gemini key stay in Render's process environment. apps/api/render.ts checks the connection formats before Redis initialization. The separate check in tests/cloud.ts supplies the expected browser origin to HTTPS and WSS, then checks the score sequence. Why observe two deliveries? The readiness endpoint can return 200 even when the writer is disabled.
+
+## Fan chat availability
+Why did a commentary quota error disable chat? Both originally called the same Gemini model. In apps/api/quota.ts local deadlines and Redis keys now follow the selected model. The API checks a separate moderation model for every chat message. Both workloads still honor the same deadline if configured with identical model names. tests/moderation.ts simulates a paused commentary model while exercising real chat decisions in disposable storage.

@@ -13,7 +13,7 @@ import {
   state,
   tick,
 } from "./store";
-import { batchSize, cooldown } from "./quota";
+import { batchSize, cooldown, moderationModel } from "./quota";
 import { askModel, report } from "./ai";
 import { buckets, predictionTargets } from "../../packages/shared";
 const base = "/api/matches/demo";
@@ -64,6 +64,7 @@ app.get("/api/ready", (_, res) => {
   res
     .set("Cache-Control", "no-store")
     .set("X-Gemini-Cooldown-Ms", String(cooldown()))
+    .set("X-Moderation-Cooldown-Ms", String(cooldown(moderationModel())))
     .set("X-Commentary-Batch-Size", String(batchSize))
     .set("X-Server-Time", String(Date.now()))
     .status(ready ? 200 : 503)
@@ -152,10 +153,25 @@ return 1`,
   const result = await askModel(
     "Moderate abuse, threats and hate. Respond only ALLOW or BLOCK.",
     text,
-  );
+  ).catch(() => null);
   if (result === "BLOCK")
     return res.status(422).json({ error: "Message rejected" });
-  if (result !== "ALLOW") throw Error();
+  if (result !== "ALLOW") {
+    const ms = cooldown(moderationModel());
+    if (ms) res.set("Retry-After", String(Math.ceil(ms / 1000)));
+    const wait =
+      ms >= 3600000
+        ? "in about " + Math.ceil(ms / 3600000) + " hours"
+        : ms >= 60000
+          ? "in about " + Math.ceil(ms / 60000) + " min"
+          : "shortly";
+    return res.status(503).json({
+      error:
+        "Message not sent. Chat moderation is temporarily unavailable. Try again " +
+        wait +
+        ".",
+    });
+  }
   const message = await Chat.create({ text, name });
   await publish({ type: "chat", message });
   res.json(message);

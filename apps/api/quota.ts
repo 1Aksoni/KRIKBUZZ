@@ -25,16 +25,22 @@ export function retryMs(
     : 60000;
 }
 
-// A shared pause covers Gemini requests from both writer and reader nodes.
-const key = () =>
-  "krik:gemini:" +
-  mongoose.connection.name +
-  ":" +
-  (process.env.GEMINI_MODEL || "gemini-3.1-flash-lite");
-let until = 0;
-export const cooldown = () => Math.max(0, until - Date.now());
-export async function pauseProvider(ms: number) {
-  until = Math.max(until, Date.now() + ms);
+// Sharing a model also shares its cooldown. Independent models retain
+// their own provider deadlines across reader and writer restarts.
+export const mainModel = () =>
+  process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
+export const moderationModel = () =>
+  process.env.GEMINI_MODERATION_MODEL || "gemini-3.5-flash-lite";
+const key = (model: string) =>
+  "krik:gemini:" + mongoose.connection.name + ":" + model;
+const deadlines = new Map<string, number>();
+export const cooldown = (model = mainModel()) =>
+  Math.max(0, (deadlines.get(model) ?? 0) - Date.now());
+function remember(model: string, ms: number) {
+  deadlines.set(model, Math.max(deadlines.get(model) ?? 0, Date.now() + ms));
+}
+export async function pauseProvider(ms: number, model = mainModel()) {
+  remember(model, ms);
   // A late, shorter 429 must never reduce a longer cooldown.
   await redis.eval(
     `
@@ -43,16 +49,16 @@ export async function pauseProvider(ms: number) {
    end
    return 1`,
     1,
-    key(),
+    key(model),
     ms,
   );
 }
-export async function providerPaused() {
-  if (cooldown()) return true;
+export async function providerPaused(model = mainModel()) {
+  if (cooldown(model)) return true;
   if (process.env.AI_PROVIDER !== "gemini") return false;
-  const ttl = await redis.pttl(key());
-  if (ttl > 0) until = Math.max(until, Date.now() + ttl);
-  return cooldown() > 0;
+  const ttl = await redis.pttl(key(model));
+  if (ttl > 0) remember(model, ttl);
+  return cooldown(model) > 0;
 }
 export async function restoreQuota() {
   if (process.env.AI_PROVIDER !== "gemini") return;
@@ -61,6 +67,11 @@ export async function restoreQuota() {
     "krik:commentary:" + mongoose.connection.name,
   );
   if (legacy > 6000) await pauseProvider(legacy);
-  if (await providerPaused())
-    console.warn("Gemini cooldown restored, remaining ms", cooldown());
+  for (const model of new Set([mainModel(), moderationModel()])) {
+    if (await providerPaused(model))
+      console.warn("Gemini cooldown restored", {
+        model,
+        remainingMs: cooldown(model),
+      });
+  }
 }
